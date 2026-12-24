@@ -1,0 +1,42 @@
+# Contributor: 7-Zip Linux Qt Maintainers <7zip-qt@users.noreply.github.com>
+# Maintainer: 7-Zip Linux Qt Maintainers <7zip-qt@users.noreply.github.com>
+pkgname=7zip-qt
+pkgver=26.06
+pkgrel=0
+pkgdesc="7-Zip File Manager and GUI for Linux (Qt6 Widgets port of 7zFM and 7zG)"
+url="https://www.7-zip.org/"
+arch="x86_64 aarch64"
+license="LGPL-2.1-or-later AND BSD-3-Clause AND custom"
+depends="
+	qt6-qtbase
+	qt6-qtbase-x11
+	hicolor-icon-theme
+	shared-mime-info
+	xdg-utils
+	"
+makedepends="
+	qt6-qtbase-dev
+	g++
+	make
+	"
+subpackages="$pkgname-doc"
+source="7zip-$pkgver.tar.gz::https://github.com/ip7z/7zip/archive/refs/tags/$pkgver.tar.gz"
+builddir="$srcdir/7zip-$pkgver"
+
+build() {
+	make -C CPP/7zip/UI/Qt all
+}
+
+check() {
+	QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= \
+		make -C CPP/7zip/UI/Qt check
+}
+
+package() {
+	DESTDIR="$pkgdir" PREFIX=/usr SKIP_UPDATE_DB=1 \
+		make -C CPP/7zip/UI/Qt install
+	install -Dm644 DOC/License.txt \
+		"$pkgdir"/usr/share/licenses/$pkgname/License.txt
+	install -Dm644 DOC/unRarLicense.txt \
+		"$pkgdir"/usr/share/licenses/$pkgname/unRarLicense.txt
+}

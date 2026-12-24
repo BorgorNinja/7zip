@@ -1,0 +1,21 @@
+pkgbase = 7zip-qt
+	pkgdesc = 7-Zip File Manager and GUI for Linux (Qt6 Widgets port of 7zFM and 7zG)
+	pkgver = 26.06
+	pkgrel = 1
+	url = https://www.7-zip.org/
+	arch = x86_64
+	license = LGPL-2.1-or-later
+	license = BSD-3-Clause
+	license = LicenseRef-unRAR
+	makedepends = gcc
+	makedepends = make
+	depends = qt6-base
+	depends = libglvnd
+	depends = hicolor-icon-theme
+	depends = shared-mime-info
+	depends = xdg-utils
+	depends = gcc-libs
+	depends = glibc
+	provides = 7zip-qt
+
+pkgname = 7zip-qt

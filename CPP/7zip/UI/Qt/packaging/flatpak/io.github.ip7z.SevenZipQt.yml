@@ -1,0 +1,29 @@
+app-id: io.github.ip7z.SevenZipQt
+runtime: org.kde.Platform
+runtime-version: '6.8'
+sdk: org.kde.Sdk
+command: 7zFM
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=host
+modules:
+  - name: 7zip-qt
+    buildsystem: simple
+    build-commands:
+      - make -C CPP/7zip/UI/Qt -j${FLATPAK_BUILDER_N_JOBS} QMAKE=qmake6 all
+      - DESTDIR="" PREFIX=/app SKIP_UPDATE_DB=1 ./CPP/7zip/UI/Qt/packaging/install.sh install
+      - mv /app/share/applications/7zFM.desktop /app/share/applications/${FLATPAK_ID}.desktop
+      - mv /app/share/applications/7zG.desktop /app/share/applications/${FLATPAK_ID}.Gui.desktop
+      - sed -i 's/^Icon=7zip$/Icon=io.github.ip7z.SevenZipQt/' /app/share/applications/${FLATPAK_ID}*.desktop
+      - mv /app/share/mime/packages/7zip-qt.xml /app/share/mime/packages/${FLATPAK_ID}.xml
+      - |
+        for sz in 16 32 48; do
+          mv /app/share/icons/hicolor/${sz}x${sz}/apps/7zip.png \
+             /app/share/icons/hicolor/${sz}x${sz}/apps/${FLATPAK_ID}.png
+        done
+    sources:
+      - type: dir
+        path: ../../../../../..

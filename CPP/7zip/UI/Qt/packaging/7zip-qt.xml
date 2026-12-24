@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Additional shared-mime-info definitions used by the 7-Zip Qt6 port.
+     Types already provided by freedesktop shared-mime-info (zip, tar, gzip, 7z, rar, cab, ...)
+     are not redefined here; only split volumes and formats commonly missing are added. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+
+  <mime-type type="application/x-7z-compressed-split">
+    <comment>7-Zip split archive volume</comment>
+    <comment xml:lang="ru">Том разделённого архива 7-Zip</comment>
+    <icon name="7zip"/>
+    <sub-class-of type="application/x-7z-compressed"/>
+    <glob pattern="*.7z.001" weight="60"/>
+  </mime-type>
+
+  <mime-type type="application/x-7zip-split-volume">
+    <comment>Split file volume (.001)</comment>
+    <comment xml:lang="ru">Том разделённого файла (.001)</comment>
+    <icon name="7zip"/>
+    <glob pattern="*.001" weight="30"/>
+  </mime-type>
+
+  <mime-type type="application/x-lzh-compressed">
+    <comment>LHA/LZH archive</comment>
+    <icon name="7zip"/>
+    <glob pattern="*.lzh"/>
+    <glob pattern="*.lha"/>
+  </mime-type>
+
+  <mime-type type="application/x-arj">
+    <comment>ARJ archive</comment>
+    <icon name="7zip"/>
+    <glob pattern="*.arj"/>
+  </mime-type>
+
+  <mime-type type="application/x-squashfs-image">
+    <comment>SquashFS filesystem image</comment>
+    <icon name="7zip"/>
+    <glob pattern="*.squashfs"/>
+    <glob pattern="*.sqfs"/>
+  </mime-type>
+
+  <mime-type type="application/x-vhd">
+    <comment>VHD virtual disk image</comment>
+    <icon name="7zip"/>
+    <glob pattern="*.vhd"/>
+  </mime-type>
+
+  <mime-type type="application/x-vmdk">
+    <comment>VMDK virtual disk image</comment>
+    <icon name="7zip"/>
+    <glob pattern="*.vmdk"/>
+  </mime-type>
+
+  <mime-type type="application/x-xar">
+    <comment>XAR archive</comment>
+    <icon name="7zip"/>
+    <glob pattern="*.xar"/>
+    <glob pattern="*.pkg" weight="30"/>
+  </mime-type>
+
+  <mime-type type="application/x-wim-split">
+    <comment>Split WIM image volume</comment>
+    <icon name="7zip"/>
+    <sub-class-of type="application/x-ms-wim"/>
+    <glob pattern="*.swm"/>
+  </mime-type>
+
+</mime-info>

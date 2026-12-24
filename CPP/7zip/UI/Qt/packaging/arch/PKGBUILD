@@ -1,0 +1,48 @@
+# Maintainer: 7-Zip Linux Qt Maintainers <7zip-qt@users.noreply.github.com>
+pkgname=7zip-qt
+pkgver=26.06
+pkgrel=1
+pkgdesc="7-Zip File Manager and GUI for Linux (Qt6 Widgets port of 7zFM and 7zG)"
+arch=('x86_64')
+url="https://www.7-zip.org/"
+license=('LGPL-2.1-or-later' 'BSD-3-Clause' 'LicenseRef-unRAR')
+depends=(
+  'qt6-base'
+  'libglvnd'
+  'hicolor-icon-theme'
+  'shared-mime-info'
+  'xdg-utils'
+  'gcc-libs'
+  'glibc'
+)
+makedepends=('gcc' 'make')
+provides=('7zip-qt')
+source=()
+sha256sums=()
+
+_qt_dir() {
+  cd "${startdir}/../.." && pwd
+}
+
+build() {
+  local qtdir
+  qtdir="$(_qt_dir)"
+  make -C "${qtdir}" all
+}
+
+check() {
+  local qtdir
+  qtdir="$(_qt_dir)"
+  QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= make -C "${qtdir}" check
+}
+
+package() {
+  local qtdir
+  qtdir="$(_qt_dir)"
+  DESTDIR="${pkgdir}" PREFIX=/usr BIN_SRC="${qtdir}/bin" SKIP_UPDATE_DB=1 \
+    "${qtdir}/packaging/install.sh" install
+  install -Dm644 "${qtdir}/../../../.."/"DOC/License.txt" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/License.txt"
+  install -Dm644 "${qtdir}/../../../.."/"DOC/unRarLicense.txt" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/unRarLicense.txt"
+}

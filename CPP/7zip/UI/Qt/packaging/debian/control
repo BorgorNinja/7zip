@@ -1,0 +1,28 @@
+Source: 7zip-qt
+Section: utils
+Priority: optional
+Maintainer: 7-Zip Linux Qt Maintainers <7zip-qt@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), g++ (>= 4:11), make, qt6-base-dev, qmake6
+Standards-Version: 4.6.2
+Homepage: https://www.7-zip.org/
+
+Package: 7zip-qt
+Architecture: amd64
+Depends: libc6 (>= 2.34),
+ libstdc++6 (>= 11),
+ libgcc-s1,
+ libqt6core6t64 | libqt6core6 (>= 6.5.0),
+ libqt6gui6t64 | libqt6gui6 (>= 6.5.0),
+ libqt6widgets6t64 | libqt6widgets6 (>= 6.5.0),
+ libglx0,
+ libopengl0,
+ shared-mime-info,
+ hicolor-icon-theme
+Recommends: xdg-utils
+Description: 7-Zip File Manager and GUI for Linux (Qt6)
+ Native Qt6 Widgets port of the 7-Zip File Manager (7zFM) and standalone
+ graphical archive utility (7zG), backed by the full-format 7z.so engine.
+ .
+ Supports browsing, creating, extracting, testing, updating, splitting,
+ encrypting, hashing, and benchmarking across 7z, ZIP, TAR, GZIP, BZIP2,
+ XZ, ZSTD, RAR, CAB, ISO, WIM, SquashFS, and many other formats.

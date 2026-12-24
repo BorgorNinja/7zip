@@ -1,0 +1,34 @@
+# Upstream & Qt build artifacts
+_o/
+*.o
+*.a
+*.so
+*.so.*
+moc_*.cpp
+*.moc
+moc_predefs.h
+qrc_*.cpp
+.qmake.stash
+Makefile.qmake
+CPP/7zip/UI/Qt/*/Makefile
+
+# Built Qt binaries & staging
+CPP/7zip/UI/Qt/bin/
+CPP/7zip/UI/Qt/dist/
+CPP/7zip/UI/Qt/app_fm/7zFM
+CPP/7zip/UI/Qt/app_g/7zG
+CPP/7zip/UI/Qt/tests_core/test_core
+CPP/7zip/UI/Qt/tests_e2e/test_e2e
+
+# Packaging build artifacts
+CPP/7zip/UI/Qt/packaging/arch/pkg/
+CPP/7zip/UI/Qt/packaging/arch/src/
+*.deb
+*.rpm
+*.pkg.tar.zst
+*.tar.gz
+*.run
+
+# Python bytecode
+__pycache__/
+*.py[cod]

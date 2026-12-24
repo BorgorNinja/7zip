@@ -1,0 +1,7 @@
+7zip-qt (26.06-1) unstable; urgency=medium
+
+  * Initial Linux Qt6 GUI release based on upstream 7-Zip 26.06.
+  * Includes 7zFM two-pane file manager, 7zG standalone GUI, and 7z.so.
+  * Adds Freedesktop desktop integration, MIME associations, and icons.
+
+ -- 7-Zip Linux Qt Maintainers <7zip-qt@users.noreply.github.com>  Thu, 24 Dec 2026 10:00:00 +0000

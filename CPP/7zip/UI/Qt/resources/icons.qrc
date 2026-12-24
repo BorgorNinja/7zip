@@ -1,0 +1,25 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+  <qresource prefix="/icons">
+    <file>7zip.ico</file>
+    <file>7zip_16.png</file>
+    <file>7zip_32.png</file>
+    <file>7zip_48.png</file>
+    <file>7zip_logo.png</file>
+    <file>menu_logo.png</file>
+    <file>add_large.png</file>
+    <file>add_small.png</file>
+    <file>extract_large.png</file>
+    <file>extract_small.png</file>
+    <file>test_large.png</file>
+    <file>test_small.png</file>
+    <file>copy_large.png</file>
+    <file>copy_small.png</file>
+    <file>move_large.png</file>
+    <file>move_small.png</file>
+    <file>delete_large.png</file>
+    <file>delete_small.png</file>
+    <file>info_large.png</file>
+    <file>info_small.png</file>
+  </qresource>
+</RCC>
