@@ -1592,7 +1592,10 @@ void PanelWidget::copySelectedNamesToClipboard()
             names.append(pr->name);
     }
     if (!names.isEmpty())
-        QApplication::clipboard()->setText(names.join(QLatin1Char('\n')));
+    {
+        if (QClipboard *cb = QApplication::clipboard())
+            cb->setText(names.join(QLatin1Char('\n')));
+    }
 }
 
 void PanelWidget::updateStatusBar()

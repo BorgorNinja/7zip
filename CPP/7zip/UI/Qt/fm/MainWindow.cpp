@@ -94,6 +94,19 @@ private:
     PanelWidget *m_p1;
 };
 
+void clearDynamicMenu(QMenu *menu)
+{
+    if (!menu)
+        return;
+    const auto subMenus = menu->findChildren<QMenu *>(QString(), Qt::FindDirectChildrenOnly);
+    for (QMenu *sub : subMenus)
+        delete sub;
+    const auto groups = menu->findChildren<QActionGroup *>(QString(), Qt::FindDirectChildrenOnly);
+    for (QActionGroup *grp : groups)
+        delete grp;
+    menu->clear();
+}
+
 } // namespace
 
 MainWindow::MainWindow(const QString &initialPath,
@@ -372,7 +385,7 @@ void MainWindow::updateToolbarAppearance()
 
 void MainWindow::populateFileMenu(QMenu *menu, bool isProgramMenu)
 {
-    menu->clear();
+    clearDynamicMenu(menu);
     PanelWidget *panel = activePanel();
     const bool readOnly = panel->isReadOnly();
     const bool isFs = panel->isFileSystemFolder();
@@ -530,7 +543,7 @@ void MainWindow::onFileMenuAboutToShow()
 
 void MainWindow::onEditMenuAboutToShow()
 {
-    m_editMenu->clear();
+    clearDynamicMenu(m_editMenu);
     PanelWidget *panel = activePanel();
 
     QAction *cutAct = m_editMenu->addAction(tr("Cu&t\tCtrl+X"));
@@ -542,7 +555,8 @@ void MainWindow::onEditMenuAboutToShow()
     connect(copyAct, &QAction::triggered, this, &MainWindow::onEditCopy);
 
     QAction *pasteAct = m_editMenu->addAction(tr("&Paste\tCtrl+V"));
-    const QMimeData *clip = QApplication::clipboard()->mimeData();
+    const QClipboard *cb = QApplication::clipboard();
+    const QMimeData *clip = cb ? cb->mimeData() : nullptr;
     pasteAct->setEnabled(!panel->isReadOnly() && clip && clip->hasUrls());
     connect(pasteAct, &QAction::triggered, this, &MainWindow::onEditPaste);
 
@@ -569,7 +583,7 @@ void MainWindow::onEditMenuAboutToShow()
 
 void MainWindow::onViewMenuAboutToShow()
 {
-    m_viewMenu->clear();
+    clearDynamicMenu(m_viewMenu);
     PanelWidget *panel = activePanel();
 
     auto *viewGroup = new QActionGroup(m_viewMenu);
@@ -715,7 +729,7 @@ void MainWindow::onViewMenuAboutToShow()
 
 void MainWindow::onFavoritesMenuAboutToShow()
 {
-    m_favoritesMenu->clear();
+    clearDynamicMenu(m_favoritesMenu);
     QMenu *addMenu = m_favoritesMenu->addMenu(tr("&Add folder to Favorites as"));
     for (int i = 0; i < 10; ++i)
     {
@@ -2236,6 +2250,10 @@ void MainWindow::onEditCut()
     if (paths.isEmpty())
         return;
 
+    QClipboard *cb = QApplication::clipboard();
+    if (!cb)
+        return;
+
     m_clipboardCut = true;
     m_clipboardCutPaths = paths;
 
@@ -2245,7 +2263,7 @@ void MainWindow::onEditCut()
         urls.append(QUrl::fromLocalFile(p));
     mime->setUrls(urls);
     mime->setText(paths.join(QLatin1Char('\n')));
-    QApplication::clipboard()->setMimeData(mime);
+    cb->setMimeData(mime);
 }
 
 void MainWindow::onEditCopy()
@@ -2256,6 +2274,9 @@ void MainWindow::onEditCopy()
 
     if (panel->isFileSystemFolder())
     {
+        QClipboard *cb = QApplication::clipboard();
+        if (!cb)
+            return;
         const QStringList paths = panel->operatedFsPaths();
         if (paths.isEmpty())
             return;
@@ -2265,7 +2286,7 @@ void MainWindow::onEditCopy()
             urls.append(QUrl::fromLocalFile(p));
         mime->setUrls(urls);
         mime->setText(paths.join(QLatin1Char('\n')));
-        QApplication::clipboard()->setMimeData(mime);
+        cb->setMimeData(mime);
     }
     else
     {
@@ -2279,7 +2300,8 @@ void MainWindow::onEditPaste()
     if (panel->isReadOnly())
         return;
 
-    const QMimeData *mime = QApplication::clipboard()->mimeData();
+    const QClipboard *cb = QApplication::clipboard();
+    const QMimeData *mime = cb ? cb->mimeData() : nullptr;
     if (!mime || !mime->hasUrls())
         return;
 

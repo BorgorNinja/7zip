@@ -762,13 +762,24 @@ public:
     Z7_COM7F_IMF(GetStream(UInt32 index, ISequentialOutStream **outStream, Int32 askExtractMode)) override
     {
         *outStream = nullptr;
+        if (m_outSpec)
+        {
+            m_outSpec->Close();
+            m_outSpec = nullptr;
+            m_outRef.Release();
+        }
         if (index != m_targetIndex || askExtractMode != NArchive::NExtract::NAskMode::kExtract)
             return S_OK;
         m_outSpec = new COutFileStream;
         m_outRef = m_outSpec;
         if (!m_outSpec->Create_ALWAYS(Internal::qstringToFString(m_tempPath)))
+        {
+            m_outSpec = nullptr;
+            m_outRef.Release();
             return GetLastError_noZero_HRESULT();
-        *outStream = m_outRef.Detach();
+        }
+        CMyComPtr<ISequentialOutStream> copy(m_outRef);
+        *outStream = copy.Detach();
         return S_OK;
     }
 
@@ -1696,9 +1707,10 @@ bool ArchiveSession::openNested(quint32 itemIndex,
     CMyComPtr<IArchiveExtractCallback> exRef = exSpec;
     const UInt32 idx = itemIndex;
     const HRESULT exHr = parentArc.Archive->Extract(&idx, 1, 0, exRef);
+    const Int32 opRes = exSpec->lastOpRes();
     exRef.Release();
 
-    if (exHr != S_OK || exSpec->lastOpRes() != NArchive::NExtract::NOperationResult::kOK)
+    if (exHr != S_OK || opRes != NArchive::NExtract::NOperationResult::kOK)
     {
         if (errorMessage)
         {
