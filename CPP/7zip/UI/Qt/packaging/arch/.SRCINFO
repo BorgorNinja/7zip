@@ -17,5 +17,6 @@ pkgbase = 7zip-qt
 	depends = gcc-libs
 	depends = glibc
 	provides = 7zip-qt
+	options = !debug
 
 pkgname = 7zip-qt

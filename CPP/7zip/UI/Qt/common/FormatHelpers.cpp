@@ -1,6 +1,8 @@
 #include "FormatHelpers.h"
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
 #include <QTimeZone>
+#endif
 
 #include <algorithm>
 #include <limits>
@@ -184,7 +186,11 @@ QString formatWindowsFileTime(quint64 fileTime100ns,
     }
 
     const qint64 msecs = unixSec * 1000LL + static_cast<qint64>(subTicks / 10000U);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     const QDateTime utcDt = QDateTime::fromMSecsSinceEpoch(msecs, QTimeZone::utc());
+#else
+    const QDateTime utcDt = QDateTime::fromMSecsSinceEpoch(msecs, Qt::UTC);
+#endif
     return formatDateTimeWithSubNs(utcDt, subTicks, ns100Remainder, precision, showUtc);
 }
 
@@ -196,7 +202,11 @@ QString formatUnixTime(qint64 unixSeconds,
     const qint64 extraSec = static_cast<qint64>(nanoseconds / 1000000000U);
     const quint32 normNs = nanoseconds % 1000000000U;
     const qint64 msecs = (unixSeconds + extraSec) * 1000LL + static_cast<qint64>(normNs / 1000000U);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     const QDateTime utcDt = QDateTime::fromMSecsSinceEpoch(msecs, QTimeZone::utc());
+#else
+    const QDateTime utcDt = QDateTime::fromMSecsSinceEpoch(msecs, Qt::UTC);
+#endif
     const quint32 subTicks = normNs / 100U;
     const int rem1Ns = static_cast<int>(normNs % 100U);
     return formatDateTimeWithSubNs(utcDt, subTicks, rem1Ns, precision, showUtc);

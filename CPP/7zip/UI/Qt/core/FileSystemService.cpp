@@ -125,7 +125,7 @@ bool fillEntryFromPath(const QString &fullPath,
     out.allocatedSize = static_cast<quint64>(st.st_blocks) * 512ULL;
     out.extension = out.isDir ? QString() : fi.suffix();
 
-#if defined(__USE_XOPEN2K8) || defined(_POSIX_C_SOURCE)
+#if defined(_GNU_SOURCE) || defined(__USE_XOPEN2K8) || (defined(_POSIX_C_SOURCE) && _POSIX_C_SOURCE >= 200809L)
     out.mTime = QDateTime::fromMSecsSinceEpoch(
         static_cast<qint64>(st.st_mtim.tv_sec) * 1000LL + st.st_mtim.tv_nsec / 1000000LL);
     out.cTime = QDateTime::fromMSecsSinceEpoch(

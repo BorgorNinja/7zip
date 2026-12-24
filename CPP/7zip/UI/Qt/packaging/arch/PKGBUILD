@@ -17,6 +17,7 @@ depends=(
 )
 makedepends=('gcc' 'make')
 provides=('7zip-qt')
+options=('!debug')
 source=()
 sha256sums=()
 

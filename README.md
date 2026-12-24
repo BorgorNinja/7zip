@@ -18,4 +18,4 @@ Build binaries and all distribution packages from source:
 make -C CPP/7zip/UI/Qt package
 ```
 
-See [DOC/linux-gui.md](DOC/linux-gui.md) for full build, usage, and distro installation instructions (Debian/Ubuntu, Fedora/RHEL/openSUSE, Arch/CachyOS, Alpine, NixOS, Gentoo, Flatpak).
+See [DOC/linux-gui.md](DOC/linux-gui.md) for full build, usage, and distro installation instructions (Ubuntu 24.04, Debian 12, Fedora 41, openSUSE Tumbleweed, Arch/CachyOS, Alpine, NixOS, Gentoo, Flatpak). Release workflows in [`.github/workflows/linux-gui-release.yml`](.github/workflows/linux-gui-release.yml) build native packages for all supported distros on `v*` tags.

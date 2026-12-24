@@ -31,7 +31,9 @@
 #include <QMutex>
 #include <QMutexLocker>
 #include <QStandardPaths>
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
 #include <QTimeZone>
+#endif
 
 #include <unistd.h>
 
@@ -109,7 +111,11 @@ QDateTime fileTimeToQDateTime(const FILETIME &ft, quint16 reserved1, quint16 res
     const quint64 unix100Ns = ticks - kEpochDiff100Ns + (reserved2 < 100 ? reserved2 : 0);
     const qint64 ms = static_cast<qint64>(unix100Ns / 10000ULL);
     Q_UNUSED(reserved1);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
     return QDateTime::fromMSecsSinceEpoch(ms, QTimeZone::utc()).toLocalTime();
+#else
+    return QDateTime::fromMSecsSinceEpoch(ms, Qt::UTC).toLocalTime();
+#endif
 }
 
 QString propIdToDisplayName(PROPID propId, const wchar_t *rawName)

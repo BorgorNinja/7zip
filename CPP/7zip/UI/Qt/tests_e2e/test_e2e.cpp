@@ -435,6 +435,8 @@ private slots:
         QVERIFY2(QFileInfo(m_7zFMPath).isExecutable(), qPrintable(m_7zFMPath));
 
         m_upstream7zCli = QStandardPaths::findExecutable(QStringLiteral("7zz"));
+        if (m_upstream7zCli.isEmpty() && QFileInfo(QStringLiteral("/usr/local/bin/7zz")).isExecutable())
+            m_upstream7zCli = QStringLiteral("/usr/local/bin/7zz");
         if (m_upstream7zCli.isEmpty())
             m_upstream7zCli = QStandardPaths::findExecutable(QStringLiteral("7z"));
         QVERIFY2(!m_upstream7zCli.isEmpty(), "Neither 7zz nor 7z found in PATH for cross-verification");
@@ -663,28 +665,46 @@ private slots:
         const QString file = tmp.filePath(QStringLiteral("digest_target.bin"));
         QVERIFY(writeBytes(file, makePseudoRandomData(64 * 1024, 0x11223344U)));
 
-        const QStringList algos = {
+        const QStringList guiAlgos = {
             QStringLiteral("CRC32"), QStringLiteral("CRC64"),
             QStringLiteral("SHA1"), QStringLiteral("SHA256"),
             QStringLiteral("BLAKE2sp"), QStringLiteral("XXH64")
         };
-        const HashSummary guiSum = HashService::instance().computeHashes({file}, algos);
+        const HashSummary guiSum = HashService::instance().computeHashes({file}, guiAlgos);
         QCOMPARE(guiSum.numErrors, 0ULL);
         QCOMPARE(guiSum.files.size(), 1);
+        QCOMPARE(guiSum.files.first().hashes.size(), guiAlgos.size());
 
         QMap<QString, QString> guiMap;
         for (const auto &hr : guiSum.files.first().hashes)
+        {
+            QVERIFY(!hr.hexDigest.isEmpty());
             guiMap.insert(hr.algorithm.toUpper(), hr.hexDigest.toUpper());
+        }
+
+        // Cross-check every hasher supported by the system's installed 7z/7zz CLI
+        // (e.g., 7zip 22.01 on Debian 12 and 23.01 on Ubuntu 24.04 predate XXH64 added in 24.01).
+        const CmdResult infoRes = runProcess(m_upstream7zCli, {QStringLiteral("i")});
+        const QString infoOut = infoRes.stdoutText.toUpper();
+        QStringList cliAlgos = {
+            QStringLiteral("CRC32"), QStringLiteral("CRC64"),
+            QStringLiteral("SHA1"), QStringLiteral("SHA256")
+        };
+        for (const QString &opt : {QStringLiteral("BLAKE2SP"), QStringLiteral("XXH64")})
+        {
+            if (infoOut.contains(opt))
+                cliAlgos << opt;
+        }
 
         QStringList cliArgs = {QStringLiteral("h")};
-        for (const QString &a : algos)
+        for (const QString &a : cliAlgos)
             cliArgs << (QStringLiteral("-scrc") + a);
         cliArgs << file;
         const CmdResult cliRes = runProcess(m_upstream7zCli, cliArgs);
         QVERIFY2(cliRes.exitCode == 0, qPrintable(cliRes.stdoutText + cliRes.stderrText));
 
         const QMap<QString, QString> cliMap = parse7zCliHashes(cliRes.stdoutText);
-        for (const QString &a : algos)
+        for (const QString &a : cliAlgos)
         {
             const QString key = a.toUpper();
             QVERIFY2(cliMap.contains(key), qPrintable(cliRes.stdoutText));

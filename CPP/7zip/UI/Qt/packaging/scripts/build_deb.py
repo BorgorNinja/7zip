@@ -82,10 +82,12 @@ def main() -> int:
     parser.add_argument("--out-dir", required=True, type=Path)
     parser.add_argument("--version", default="26.06-1")
     parser.add_argument("--arch", default="amd64")
+    parser.add_argument("--distro-tag", default="")
     args = parser.parse_args()
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
-    deb_path = args.out_dir / f"7zip-qt_{args.version}_{args.arch}.deb"
+    suffix = f"_{args.distro_tag}" if args.distro_tag else ""
+    deb_path = args.out_dir / f"7zip-qt_{args.version}{suffix}_{args.arch}.deb"
     pkg_dir = args.qt_dir / "packaging"
     deb_meta_dir = pkg_dir / "debian"
     res_dir = args.qt_dir / "resources"

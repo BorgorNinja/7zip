@@ -5,7 +5,7 @@
 #include <QDateTime>
 #include <QString>
 #include <QStringList>
-#include <QtTypes>
+#include <QtGlobal>
 
 namespace Z7Qt {
 

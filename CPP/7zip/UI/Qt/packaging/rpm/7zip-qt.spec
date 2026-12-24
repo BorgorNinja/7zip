@@ -1,3 +1,5 @@
+%global debug_package %{nil}
+
 Name:           7zip-qt
 Version:        26.06
 Release:        1%{?dist}
@@ -9,6 +11,7 @@ Source0:        7zip-%{version}.tar.gz
 
 BuildRequires:  gcc-c++
 BuildRequires:  make
+BuildRequires:  libglvnd-devel
 %if 0%{?suse_version}
 BuildRequires:  qt6-base-devel
 %else
@@ -65,8 +68,8 @@ gtk-update-icon-cache -q -t -f %{_datadir}/icons/hicolor >/dev/null 2>&1 || :
 %{_datadir}/applications/7zG.desktop
 %{_datadir}/mime/packages/7zip-qt.xml
 %{_datadir}/icons/hicolor/*/apps/7zip.png
-%dir %{_docdir}/7zip-qt
-%{_docdir}/7zip-qt/*
+%dir %{_datadir}/doc/7zip-qt
+%{_datadir}/doc/7zip-qt/*
 
 %changelog
 * Thu Dec 24 2026 7-Zip Linux Qt Maintainers <7zip-qt@users.noreply.github.com> - 26.06-1

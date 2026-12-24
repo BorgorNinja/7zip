@@ -2,7 +2,7 @@
 #define Z7QT_PROPERTY_NAMES_H
 
 #include <QString>
-#include <QtTypes>
+#include <QtGlobal>
 
 namespace Z7Qt {
 

@@ -1,11 +1,13 @@
 # Top-level GNU Makefile for 7-Zip Qt6 Linux port (7zFM, 7zG, 7z.so)
 
-QMAKE         ?= qmake6
+# Auto-detect qmake6 across Debian/Ubuntu, Fedora/RHEL, openSUSE, Arch, Alpine
+QMAKE         ?= $(firstword $(foreach c,qmake6 qmake-qt6 /usr/lib64/qt6/bin/qmake /usr/lib/qt6/bin/qmake /usr/lib/qt6/bin/qmake6,$(shell command -v $(c) 2>/dev/null)) qmake6)
 QMAKE_FLAGS   ?=
 NPROC         ?= $(shell nproc 2>/dev/null || echo 4)
 VERSION       ?= 26.06
 ARCH          ?= $(shell uname -m)
-DEB_ARCH      ?= $(if $(filter x86_64,$(ARCH)),amd64,$(ARCH))
+DEB_ARCH      ?= $(if $(filter x86_64,$(ARCH)),amd64,$(if $(filter aarch64,$(ARCH)),arm64,$(ARCH)))
+DEB_DISTRO    ?=
 
 FORMAT7ZF_DIR := ../../Bundles/Format7zF
 FORMAT7Z_SO   := $(FORMAT7ZF_DIR)/_o/7z.so
@@ -93,7 +95,8 @@ package-deb: all
 	@mkdir -p $(DIST_DIR)
 	python3 -B packaging/scripts/build_deb.py \
 		--qt-dir "$(CURDIR)" --bin-dir "$(CURDIR)/$(BIN_DIR)" --out-dir "$(CURDIR)/$(DIST_DIR)" \
-		--version "$(VERSION)-1" --arch "$(DEB_ARCH)"
+		--version "$(VERSION)-1" --arch "$(DEB_ARCH)" \
+		$(if $(DEB_DISTRO),--distro-tag "$(DEB_DISTRO)")
 
 package-rpm: all
 	@mkdir -p $(DIST_DIR)

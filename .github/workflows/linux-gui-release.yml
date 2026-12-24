@@ -1,0 +1,427 @@
+name: "Linux Qt6 GUI Release"
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag to publish GitHub Release for (e.g. v26.06; leave empty to build/test only)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_QPA_PLATFORM: offscreen
+  QT_QPA_PLATFORMTHEME: ""
+
+jobs:
+  ubuntu-24_04:
+    name: Ubuntu 24.04 (deb + universal tar.gz/.run)
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read 7-Zip version
+        id: ver
+        run: |
+          VERSION=$(sed -n 's/.*#define MY_VERSION_NUMBERS[[:space:]]*"\([^"]*\)".*/\1/p' C/7zVersion.h | head -n1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install build, test, and Qt6 dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential qt6-base-dev qmake6 \
+            libgl-dev libglx-dev libopengl-dev \
+            desktop-file-utils shared-mime-info hicolor-icon-theme \
+            xdg-utils fonts-dejavu-core dpkg-dev
+
+      - name: Build 7zz CLI (26.06) for E2E verification
+        run: |
+          make -j"$(nproc)" -C CPP/7zip/Bundles/Alone2 -f makefile.gcc CFLAGS_WARN=-Wno-array-bounds
+          sudo install -m 0755 CPP/7zip/Bundles/Alone2/_o/7zz /usr/local/bin/7zz
+
+      - name: Build Qt6 GUI and run tests
+        run: |
+          make -C CPP/7zip/UI/Qt all tests_e2e
+          make -C CPP/7zip/UI/Qt check
+
+      - name: Build Ubuntu .deb and universal packages
+        run: |
+          make -C CPP/7zip/UI/Qt package-universal VERSION="${{ steps.ver.outputs.version }}"
+          make -C CPP/7zip/UI/Qt package-deb VERSION="${{ steps.ver.outputs.version }}" DEB_DISTRO="ubuntu24.04"
+
+      - name: Verify .deb and .run installer
+        run: |
+          DEB="CPP/7zip/UI/Qt/dist/7zip-qt_${{ steps.ver.outputs.version }}-1_ubuntu24.04_amd64.deb"
+          RUN="CPP/7zip/UI/Qt/dist/7zip-qt-${{ steps.ver.outputs.version }}-linux-x86_64-installer.run"
+          dpkg-deb -I "$DEB"
+          sudo apt-get install -y "./$DEB"
+          7zFM --help
+          7zG -h -y
+          sudo apt-get remove -y 7zip-qt
+
+          ISOLATED_HOME="$(mktemp -d)"
+          HOME="$ISOLATED_HOME" "$RUN" --check
+          HOME="$ISOLATED_HOME" "$RUN" --user
+          "$ISOLATED_HOME/.local/bin/7zFM" --help
+          HOME="$ISOLATED_HOME" "$RUN" --uninstall --user
+          rm -rf "$ISOLATED_HOME"
+
+      - name: Upload Ubuntu and universal artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-ubuntu-24_04
+          path: |
+            CPP/7zip/UI/Qt/dist/7zip-qt_${{ steps.ver.outputs.version }}-1_ubuntu24.04_amd64.deb
+            CPP/7zip/UI/Qt/dist/7zip-qt-${{ steps.ver.outputs.version }}-linux-x86_64.tar.gz
+            CPP/7zip/UI/Qt/dist/7zip-qt-${{ steps.ver.outputs.version }}-linux-x86_64-installer.run
+          if-no-files-found: error
+
+  debian-12:
+    name: Debian 12 Bookworm (.deb)
+    runs-on: ubuntu-24.04
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read 7-Zip version
+        id: ver
+        run: |
+          VERSION=$(sed -n 's/.*#define MY_VERSION_NUMBERS[[:space:]]*"\([^"]*\)".*/\1/p' C/7zVersion.h | head -n1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install build, test, and Qt6 dependencies
+        run: |
+          apt-get update
+          apt-get install -y \
+            build-essential qt6-base-dev qmake6 \
+            libgl-dev libglx-dev libopengl-dev python3 xz-utils file \
+            desktop-file-utils shared-mime-info hicolor-icon-theme \
+            xdg-utils fonts-dejavu-core
+
+      - name: Build 7zz CLI (26.06) for E2E verification
+        run: |
+          make -j"$(nproc)" -C CPP/7zip/Bundles/Alone2 -f makefile.gcc CFLAGS_WARN=-Wno-array-bounds
+          install -m 0755 CPP/7zip/Bundles/Alone2/_o/7zz /usr/local/bin/7zz
+
+      - name: Build Qt6 GUI and run tests
+        run: |
+          make -C CPP/7zip/UI/Qt all tests_e2e
+          make -C CPP/7zip/UI/Qt check
+
+      - name: Build and verify Debian 12 .deb
+        run: |
+          make -C CPP/7zip/UI/Qt package-deb VERSION="${{ steps.ver.outputs.version }}" DEB_DISTRO="debian12"
+          DEB="CPP/7zip/UI/Qt/dist/7zip-qt_${{ steps.ver.outputs.version }}-1_debian12_amd64.deb"
+          dpkg-deb -I "$DEB"
+          apt-get install -y "./$DEB"
+          7zFM --help
+          7zG -h -y
+          apt-get remove -y 7zip-qt
+
+      - name: Upload Debian 12 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-debian-12
+          path: CPP/7zip/UI/Qt/dist/7zip-qt_${{ steps.ver.outputs.version }}-1_debian12_amd64.deb
+          if-no-files-found: error
+
+  fedora-41:
+    name: Fedora 41 (.rpm)
+    runs-on: ubuntu-24.04
+    container: fedora:41
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read 7-Zip version
+        id: ver
+        run: |
+          VERSION=$(sed -n 's/.*#define MY_VERSION_NUMBERS[[:space:]]*"\([^"]*\)".*/\1/p' C/7zVersion.h | head -n1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install build, test, and Qt6 dependencies
+        run: |
+          dnf install -y \
+            gcc-c++ make qt6-qtbase-devel libglvnd-devel rpm-build \
+            tar xz gzip desktop-file-utils shared-mime-info \
+            hicolor-icon-theme xdg-utils dejavu-sans-fonts
+
+      - name: Build 7zz CLI (26.06) for E2E verification
+        run: |
+          make -j"$(nproc)" -C CPP/7zip/Bundles/Alone2 -f makefile.gcc CFLAGS_WARN=-Wno-array-bounds
+          install -m 0755 CPP/7zip/Bundles/Alone2/_o/7zz /usr/local/bin/7zz
+
+      - name: Build native RPM via rpmbuild (includes tests_core + tests_e2e)
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          mkdir -p "$HOME/rpmbuild/SOURCES" CPP/7zip/UI/Qt/dist
+          tar --exclude=.git --exclude='CPP/7zip/Bundles/*/_o' \
+            --exclude='CPP/7zip/UI/Qt/bin' --exclude='CPP/7zip/UI/Qt/dist' \
+            --transform "s,^\.,7zip-${VERSION}," \
+            -czf "$HOME/rpmbuild/SOURCES/7zip-${VERSION}.tar.gz" .
+          rpmbuild --define "_topdir $HOME/rpmbuild" -bb CPP/7zip/UI/Qt/packaging/rpm/7zip-qt.spec
+          cp "$HOME/rpmbuild/RPMS/x86_64/7zip-qt-${VERSION}-1.fc41.x86_64.rpm" \
+            "CPP/7zip/UI/Qt/dist/7zip-qt-${VERSION}-1.fc41.x86_64.rpm"
+          dnf install -y "./CPP/7zip/UI/Qt/dist/7zip-qt-${VERSION}-1.fc41.x86_64.rpm"
+          7zFM --help
+          7zG -h -y
+          dnf remove -y 7zip-qt
+
+      - name: Upload Fedora 41 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-fedora-41
+          path: CPP/7zip/UI/Qt/dist/7zip-qt-${{ steps.ver.outputs.version }}-1.fc41.x86_64.rpm
+          if-no-files-found: error
+
+  opensuse-tumbleweed:
+    name: openSUSE Tumbleweed (.rpm)
+    runs-on: ubuntu-24.04
+    container: opensuse/tumbleweed
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read 7-Zip version
+        id: ver
+        run: |
+          VERSION=$(sed -n 's/.*#define MY_VERSION_NUMBERS[[:space:]]*"\([^"]*\)".*/\1/p' C/7zVersion.h | head -n1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install build, test, and Qt6 dependencies
+        run: |
+          zypper --non-interactive refresh
+          zypper --non-interactive install -y \
+            gcc-c++ make qt6-base-devel libglvnd-devel rpm-build \
+            tar xz gzip desktop-file-utils shared-mime-info \
+            hicolor-icon-theme xdg-utils dejavu-fonts
+
+      - name: Build 7zz CLI (26.06) for E2E verification
+        run: |
+          make -j"$(nproc)" -C CPP/7zip/Bundles/Alone2 -f makefile.gcc CFLAGS_WARN=-Wno-array-bounds
+          install -m 0755 CPP/7zip/Bundles/Alone2/_o/7zz /usr/local/bin/7zz
+
+      - name: Build native RPM via rpmbuild (includes tests_core + tests_e2e)
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          mkdir -p "$HOME/rpmbuild/SOURCES" CPP/7zip/UI/Qt/dist
+          tar --exclude=.git --exclude='CPP/7zip/Bundles/*/_o' \
+            --exclude='CPP/7zip/UI/Qt/bin' --exclude='CPP/7zip/UI/Qt/dist' \
+            --transform "s,^\.,7zip-${VERSION}," \
+            -czf "$HOME/rpmbuild/SOURCES/7zip-${VERSION}.tar.gz" .
+          rpmbuild --define "_topdir $HOME/rpmbuild" --define "dist .opensuse" \
+            -bb CPP/7zip/UI/Qt/packaging/rpm/7zip-qt.spec
+          cp "$HOME/rpmbuild/RPMS/x86_64/7zip-qt-${VERSION}-1.opensuse.x86_64.rpm" \
+            "CPP/7zip/UI/Qt/dist/7zip-qt-${VERSION}-1.opensuse.x86_64.rpm"
+          zypper --non-interactive install --allow-unsigned-rpm \
+            "./CPP/7zip/UI/Qt/dist/7zip-qt-${VERSION}-1.opensuse.x86_64.rpm"
+          7zFM --help
+          7zG -h -y
+          zypper --non-interactive remove -y 7zip-qt
+
+      - name: Upload openSUSE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-opensuse
+          path: CPP/7zip/UI/Qt/dist/7zip-qt-${{ steps.ver.outputs.version }}-1.opensuse.x86_64.rpm
+          if-no-files-found: error
+
+  archlinux:
+    name: Arch Linux (.pkg.tar.zst)
+    runs-on: ubuntu-24.04
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read 7-Zip version
+        id: ver
+        run: |
+          VERSION=$(sed -n 's/.*#define MY_VERSION_NUMBERS[[:space:]]*"\([^"]*\)".*/\1/p' C/7zVersion.h | head -n1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install build, test, and Qt6 dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel qt6-base libglvnd shared-mime-info \
+            hicolor-icon-theme xdg-utils desktop-file-utils ttf-dejavu
+
+      - name: Build 7zz CLI (26.06) for E2E verification
+        run: |
+          make -j"$(nproc)" -C CPP/7zip/Bundles/Alone2 -f makefile.gcc CFLAGS_WARN=-Wno-array-bounds
+          install -m 0755 CPP/7zip/Bundles/Alone2/_o/7zz /usr/local/bin/7zz
+
+      - name: Build and verify Arch package via makepkg
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          useradd -m builder
+          chown -R builder:builder "$PWD"
+          mkdir -p CPP/7zip/UI/Qt/dist
+          chown builder:builder CPP/7zip/UI/Qt/dist
+          su -s /bin/bash builder -c "
+            set -eu
+            export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=
+            cd '$PWD/CPP/7zip/UI/Qt/packaging/arch'
+            PKGDEST='$PWD/CPP/7zip/UI/Qt/dist' BUILDDIR='/tmp/arch-build' \
+              makepkg -f --noconfirm --noprogressbar
+          "
+          pacman -U --noconfirm "CPP/7zip/UI/Qt/dist/7zip-qt-${VERSION}-1-x86_64.pkg.tar.zst"
+          7zFM --help
+          7zG -h -y
+          pacman -Rns --noconfirm 7zip-qt
+
+      - name: Upload Arch Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-archlinux
+          path: CPP/7zip/UI/Qt/dist/7zip-qt-${{ steps.ver.outputs.version }}-1-x86_64.pkg.tar.zst
+          if-no-files-found: error
+
+  alpine:
+    name: Alpine Linux (.apk, musl)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read 7-Zip version
+        id: ver
+        run: |
+          VERSION=$(sed -n 's/.*#define MY_VERSION_NUMBERS[[:space:]]*"\([^"]*\)".*/\1/p' C/7zVersion.h | head -n1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build and verify Alpine .apk inside alpine:latest container
+        run: |
+          VERSION="${{ steps.ver.outputs.version }}"
+          mkdir -p CPP/7zip/UI/Qt/dist
+          docker run --rm \
+            -e QT_QPA_PLATFORM=offscreen \
+            -e QT_QPA_PLATFORMTHEME= \
+            -v "${{ github.workspace }}:/workspace" -w /workspace alpine:latest sh -eu -c '
+            VERSION="'"$VERSION"'"
+            apk update
+            apk add --no-cache alpine-sdk build-base qt6-qtbase-dev qt6-qtbase-x11 \
+              libglvnd-dev desktop-file-utils shared-mime-info hicolor-icon-theme \
+              xdg-utils font-dejavu tar gzip xz
+
+            make -j"$(nproc)" -C CPP/7zip/Bundles/Alone2 -f makefile.gcc CFLAGS_WARN=-Wno-array-bounds
+            install -m 0755 CPP/7zip/Bundles/Alone2/_o/7zz /usr/local/bin/7zz
+            make -C CPP/7zip/Bundles/Alone2 -f makefile.gcc clean
+
+            adduser -D builder
+            addgroup builder abuild
+            su - builder -c "abuild-keygen -a -n"
+            cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
+
+            WORK_PARENT=/tmp/alpine-src
+            WORK_COPY="$WORK_PARENT/7zip-${VERSION}"
+            mkdir -p "$WORK_COPY"
+            tar --exclude=.git --exclude="CPP/7zip/Bundles/*/_o" \
+              --exclude="CPP/7zip/UI/Qt/bin" --exclude="CPP/7zip/UI/Qt/dist" \
+              -cf - . | tar -xf - -C "$WORK_COPY"
+            tar -czf /tmp/7zip-${VERSION}.tar.gz -C "$WORK_PARENT" "7zip-${VERSION}"
+
+            mkdir -p /home/builder/pkg
+            cp CPP/7zip/UI/Qt/packaging/alpine/APKBUILD /home/builder/pkg/APKBUILD
+            cp /tmp/7zip-${VERSION}.tar.gz /home/builder/pkg/7zip-${VERSION}.tar.gz
+            chown -R builder:abuild /home/builder
+
+            su - builder -c "
+              set -eu
+              export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=
+              cd /home/builder/pkg
+              abuild checksum
+              abuild -r
+            "
+
+            APK_BUILT=$(find /home/builder/packages -name "7zip-qt-${VERSION}-r0.apk" | head -n1)
+            test -n "$APK_BUILT"
+            cp "$APK_BUILT" "/workspace/CPP/7zip/UI/Qt/dist/7zip-qt-${VERSION}-r0-x86_64.apk"
+
+            apk add --allow-untrusted "/workspace/CPP/7zip/UI/Qt/dist/7zip-qt-${VERSION}-r0-x86_64.apk"
+            QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= 7zFM --help
+            QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= 7zG -h -y
+          '
+
+      - name: Upload Alpine artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-alpine
+          path: CPP/7zip/UI/Qt/dist/7zip-qt-${{ steps.ver.outputs.version }}-r0-x86_64.apk
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [ubuntu-24_04, debian-12, fedora-41, opensuse-tumbleweed, archlinux, alpine]
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        run: |
+          cd release-assets
+          sha256sum 7zip-qt* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          VERSION="${{ needs.ubuntu-24_04.outputs.version }}"
+          NOTES_FILE="$(mktemp)"
+          cat > "$NOTES_FILE" << EOF
+          ## 7-Zip Qt6 Linux GUI (${VERSION})
+
+          Native Qt6 Widgets port of \`7zFM\` (two-pane file manager) and \`7zG\` (standalone GUI), backed by \`7z.so\`.
+
+          ### Quick Install (Any Linux Distro)
+          \`\`\`sh
+          chmod +x 7zip-qt-${VERSION}-linux-x86_64-installer.run
+          ./7zip-qt-${VERSION}-linux-x86_64-installer.run --user     # ~/.local (no root)
+          sudo ./7zip-qt-${VERSION}-linux-x86_64-installer.run --system  # /usr/local
+          \`\`\`
+
+          ### Native Distro Packages
+          - **Ubuntu 24.04**: \`sudo apt install ./7zip-qt_${VERSION}-1_ubuntu24.04_amd64.deb\`
+          - **Debian 12 (Bookworm)**: \`sudo apt install ./7zip-qt_${VERSION}-1_debian12_amd64.deb\`
+          - **Fedora 41**: \`sudo dnf install ./7zip-qt-${VERSION}-1.fc41.x86_64.rpm\`
+          - **openSUSE Tumbleweed**: \`sudo zypper install --allow-unsigned-rpm ./7zip-qt-${VERSION}-1.opensuse.x86_64.rpm\`
+          - **Arch / CachyOS**: \`sudo pacman -U ./7zip-qt-${VERSION}-1-x86_64.pkg.tar.zst\`
+          - **Alpine Linux**: \`sudo apk add --allow-untrusted ./7zip-qt-${VERSION}-r0-x86_64.apk\`
+          - **Portable Tarball**: \`tar -xzf 7zip-qt-${VERSION}-linux-x86_64.tar.gz && ./7zip-qt-${VERSION}-linux-x86_64/bin/7zFM\`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "7-Zip Qt6 Linux ${VERSION} (${TAG})" \
+              --notes-file "$NOTES_FILE"
+          fi

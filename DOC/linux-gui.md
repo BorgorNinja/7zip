@@ -162,7 +162,7 @@ cd 7zip-qt-26.06-linux-x86_64
 
 ### Native Distro Packages & Recipes
 
-Generate all binary packages locally (`CPP/7zip/UI/Qt/dist/`):
+Pre-built native packages for each distro are published on GitHub Releases via [`.github/workflows/linux-gui-release.yml`](../.github/workflows/linux-gui-release.yml) (triggered on `v*` tag push or `workflow_dispatch`). To build locally (`CPP/7zip/UI/Qt/dist/`):
 
 ```sh
 make -C CPP/7zip/UI/Qt package
@@ -171,11 +171,12 @@ make -C CPP/7zip/UI/Qt package
 
 | Distribution | Install Binary Package / Build Native Recipe |
 |--------------|----------------------------------------------|
-| **Debian / Ubuntu / Mint / Pop!_OS** | `sudo apt install ./7zip-qt_26.06-1_amd64.deb` (recipe in `packaging/debian/`) |
-| **Fedora / RHEL / Rocky / AlmaLinux** | `sudo dnf install ./7zip-qt-26.06-1.x86_64.rpm` (spec in `packaging/rpm/7zip-qt.spec`) |
-| **openSUSE Tumbleweed / Leap** | `sudo zypper install --allow-unsigned-rpm ./7zip-qt-26.06-1.x86_64.rpm` |
+| **Ubuntu 24.04 LTS** | `sudo apt install ./7zip-qt_26.06-1_ubuntu24.04_amd64.deb` (recipe in `packaging/debian/`) |
+| **Debian 12 (Bookworm)** | `sudo apt install ./7zip-qt_26.06-1_debian12_amd64.deb` (`make package-deb DEB_DISTRO=debian12`) |
+| **Fedora 41** | `sudo dnf install ./7zip-qt-26.06-1.fc41.x86_64.rpm` (spec in `packaging/rpm/7zip-qt.spec`) |
+| **openSUSE Tumbleweed** | `sudo zypper install --allow-unsigned-rpm ./7zip-qt-26.06-1.opensuse.x86_64.rpm` |
 | **Arch / CachyOS / Manjaro / EndeavourOS** | `sudo pacman -U ./7zip-qt-26.06-1-x86_64.pkg.tar.zst` (or `cd CPP/7zip/UI/Qt/packaging/arch && makepkg -si`) |
-| **Alpine Linux** | Recipe in `CPP/7zip/UI/Qt/packaging/alpine/APKBUILD` (`abuild -r`) |
+| **Alpine Linux (musl)** | `sudo apk add --allow-untrusted ./7zip-qt-26.06-r0-x86_64.apk` (recipe in `packaging/alpine/APKBUILD`) |
 | **Nix / NixOS** | `nix build ./CPP/7zip/UI/Qt/packaging/nix` (`flake.nix` & `default.nix`) |
 | **Gentoo** | Ebuild in `CPP/7zip/UI/Qt/packaging/gentoo/app-arch/7zip-qt/7zip-qt-26.06.ebuild` |
 | **Flatpak** | `flatpak-builder build-dir CPP/7zip/UI/Qt/packaging/flatpak/io.github.ip7z.SevenZipQt.yml` |
