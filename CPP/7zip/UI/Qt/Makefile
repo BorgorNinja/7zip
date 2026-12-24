@@ -26,11 +26,13 @@ PRO_DEPS := 7zip-qt.pro \
         package dist package-universal package-deb package-rpm package-arch \
         clean clean-dist clean-7zso distclean install uninstall
 
+stage_one = if [ ! -f "$(2)" ] || ! cmp -s "$(1)" "$(2)"; then cp -f "$(1)" "$(2)"; fi
+
 all: 7z.so qt_build stage_bin tests_core
 
 7z.so: $(FORMAT7Z_SO)
 	@mkdir -p $(BIN_DIR)
-	@cp -u $(FORMAT7Z_SO) $(BIN_DIR)/7z.so
+	@$(call stage_one,$(FORMAT7Z_SO),$(BIN_DIR)/7z.so)
 
 $(FORMAT7Z_SO):
 	$(MAKE) -j$(NPROC) -C $(FORMAT7ZF_DIR) -f makefile.gcc CFLAGS_WARN="$(FORMAT7Z_WARN)"
@@ -50,15 +52,11 @@ qmake:
 qt_build: $(QMAKE_MAKEFILE)
 	$(MAKE) -j$(NPROC) -f $(QMAKE_MAKEFILE)
 
-stage_bin: $(FORMAT7Z_SO)
-	@mkdir -p $(BIN_DIR)
-	@cp -u $(FORMAT7Z_SO) $(BIN_DIR)/7z.so
-	@if [ -f app_fm/7zFM ] && [ ! app_fm/7zFM -ef $(BIN_DIR)/7zFM ]; then \
-		cp -u app_fm/7zFM $(BIN_DIR)/7zFM; \
-	fi
-	@if [ -f app_g/7zG ] && [ ! app_g/7zG -ef $(BIN_DIR)/7zG ]; then \
-		cp -u app_g/7zG $(BIN_DIR)/7zG; \
-	fi
+stage_bin: 7z.so
+	@for src in app_fm/7zFM app_g/7zG; do \
+		[ -f "$$src" ] || continue; \
+		$(call stage_one,$$src,$(BIN_DIR)/$${src##*/}); \
+	done
 
 tests_core: 7z.so qt_build
 	@if [ -f tests_core/tests_core.pro ]; then \
@@ -72,18 +70,19 @@ tests_e2e: 7z.so qt_build stage_bin
 
 test: check
 check: tests_core tests_e2e
-	@if [ -f tests_core/tests_core.pro ]; then \
-		for exe in $$(find tests_core -maxdepth 1 -type f -executable); do \
-			echo "Running $$exe ..."; \
-			QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= "$$exe" || exit 1; \
-		done; \
-	fi
-	@if [ -f tests_e2e/tests_e2e.pro ]; then \
-		for exe in $$(find tests_e2e -maxdepth 1 -type f -executable); do \
-			echo "Running $$exe ..."; \
-			QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= "$$exe" || exit 1; \
-		done; \
-	fi
+	@for dir in tests_core tests_e2e; do \
+		if [ -f "$$dir/$$dir.pro" ]; then \
+			ran=0; \
+			for exe in "$$dir"/*; do \
+				case "$$exe" in *.cpp|*.h|*.o|*.moc|*.pro|*/Makefile) continue ;; esac; \
+				[ -f "$$exe" ] && [ -x "$$exe" ] || continue; \
+				ran=1; \
+				echo "Running $$exe ..."; \
+				QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME= "$$exe" || exit 1; \
+			done; \
+			[ "$$ran" -eq 1 ] || { echo "No test executable found in $$dir" >&2; exit 1; }; \
+		fi; \
+	done
 
 package-universal: all
 	@mkdir -p $(DIST_DIR)

@@ -6,7 +6,7 @@ pkgrel=0
 pkgdesc="7-Zip File Manager and GUI for Linux (Qt6 Widgets port of 7zFM and 7zG)"
 url="https://www.7-zip.org/"
 arch="x86_64 aarch64"
-license="LGPL-2.1-or-later AND BSD-3-Clause AND custom"
+license="LGPL-2.1-or-later AND BSD-3-Clause AND LicenseRef-unRAR"
 depends="
 	qt6-qtbase
 	qt6-qtbase-x11
@@ -17,11 +17,13 @@ depends="
 makedepends="
 	qt6-qtbase-dev
 	qt6-qtbase-x11
-	libglvnd-dev
+	mesa-dev
 	g++
 	make
 	"
-source="7zip-$pkgver.tar.gz::https://github.com/ip7z/7zip/archive/refs/tags/$pkgver.tar.gz"
+# Expects a source tarball created from this repository (e.g. via CI or `git archive`),
+# because upstream ip7z/7zip tarballs do not include CPP/7zip/UI/Qt/.
+source="7zip-$pkgver.tar.gz"
 builddir="$srcdir/7zip-$pkgver"
 
 build() {
@@ -36,8 +38,9 @@ check() {
 package() {
 	DESTDIR="$pkgdir" PREFIX=/usr SKIP_UPDATE_DB=1 \
 		make -C CPP/7zip/UI/Qt install
-	install -Dm644 DOC/License.txt \
+	install -d "$pkgdir"/usr/share/licenses/$pkgname
+	install -m644 DOC/License.txt \
 		"$pkgdir"/usr/share/licenses/$pkgname/License.txt
-	install -Dm644 DOC/unRarLicense.txt \
+	install -m644 DOC/unRarLicense.txt \
 		"$pkgdir"/usr/share/licenses/$pkgname/unRarLicense.txt
 }

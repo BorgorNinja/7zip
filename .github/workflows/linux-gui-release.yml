@@ -309,7 +309,7 @@ jobs:
             VERSION="'"$VERSION"'"
             apk update
             apk add --no-cache alpine-sdk build-base qt6-qtbase-dev qt6-qtbase-x11 \
-              libglvnd-dev desktop-file-utils shared-mime-info hicolor-icon-theme \
+              mesa-dev desktop-file-utils shared-mime-info hicolor-icon-theme \
               xdg-utils font-dejavu tar gzip xz
 
             make -j"$(nproc)" -C CPP/7zip/Bundles/Alone2 -f makefile.gcc CFLAGS_WARN=-Wno-array-bounds
@@ -318,14 +318,14 @@ jobs:
 
             adduser -D builder
             addgroup builder abuild
-            su - builder -c "abuild-keygen -a -n"
+            su - builder -c "PACKAGER=\"7-Zip Qt CI <ci@users.noreply.github.com>\" abuild-keygen -a -n"
             cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
 
             WORK_PARENT=/tmp/alpine-src
             WORK_COPY="$WORK_PARENT/7zip-${VERSION}"
             mkdir -p "$WORK_COPY"
-            tar --exclude=.git --exclude="CPP/7zip/Bundles/*/_o" \
-              --exclude="CPP/7zip/UI/Qt/bin" --exclude="CPP/7zip/UI/Qt/dist" \
+            tar --exclude=.git --exclude=_o \
+              --exclude="./CPP/7zip/UI/Qt/bin" --exclude="./CPP/7zip/UI/Qt/dist" \
               -cf - . | tar -xf - -C "$WORK_COPY"
             tar -czf /tmp/7zip-${VERSION}.tar.gz -C "$WORK_PARENT" "7zip-${VERSION}"
 
@@ -336,7 +336,9 @@ jobs:
 
             su - builder -c "
               set -eu
+              export PATH=\"/usr/local/bin:\$PATH\"
               export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=
+              export SRCDEST=/home/builder/pkg
               cd /home/builder/pkg
               abuild checksum
               abuild -r
