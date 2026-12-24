@@ -319,7 +319,13 @@ jobs:
             adduser -D builder
             addgroup builder abuild
             su - builder -c "PACKAGER=\"7-Zip Qt CI <ci@users.noreply.github.com>\" abuild-keygen -a -n"
-            cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
+            copied_keys=0
+            for pub in /home/builder/.config/abuild/*.rsa.pub /home/builder/.abuild/*.rsa.pub; do
+              [ -f "$pub" ] || continue
+              cp "$pub" /etc/apk/keys/
+              copied_keys=$((copied_keys + 1))
+            done
+            test "$copied_keys" -gt 0
 
             WORK_PARENT=/tmp/alpine-src
             WORK_COPY="$WORK_PARENT/7zip-${VERSION}"
@@ -329,7 +335,7 @@ jobs:
               -cf - . | tar -xf - -C "$WORK_COPY"
             tar -czf /tmp/7zip-${VERSION}.tar.gz -C "$WORK_PARENT" "7zip-${VERSION}"
 
-            mkdir -p /home/builder/pkg
+            mkdir -p /home/builder/pkg /home/builder/packages
             cp CPP/7zip/UI/Qt/packaging/alpine/APKBUILD /home/builder/pkg/APKBUILD
             cp /tmp/7zip-${VERSION}.tar.gz /home/builder/pkg/7zip-${VERSION}.tar.gz
             chown -R builder:abuild /home/builder
@@ -339,6 +345,7 @@ jobs:
               export PATH=\"/usr/local/bin:\$PATH\"
               export QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME=
               export SRCDEST=/home/builder/pkg
+              export REPODEST=/home/builder/packages
               cd /home/builder/pkg
               abuild checksum
               abuild -r
