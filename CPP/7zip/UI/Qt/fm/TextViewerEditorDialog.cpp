@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QFontDatabase>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -80,20 +81,27 @@ TextViewerEditorDialog::TextViewerEditorDialog(const QString &filePath,
     resize(780, 560);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(12, 12, 12, 12);
+    mainLayout->setSpacing(10);
 
-    auto *topBar = new QHBoxLayout();
-    m_findEdit = new QLineEdit(this);
+    auto *topCard = new QFrame(this);
+    topCard->setObjectName(QStringLiteral("statsCard"));
+    auto *topBar = new QHBoxLayout(topCard);
+    topBar->setContentsMargins(10, 8, 10, 8);
+    topBar->setSpacing(8);
+
+    m_findEdit = new QLineEdit(topCard);
     m_findEdit->setPlaceholderText(QStringLiteral("Find text..."));
-    auto *findBtn = new QPushButton(QStringLiteral("Find Next"), this);
-    m_wrapCheck = new QCheckBox(QStringLiteral("Word wrap"), this);
+    auto *findBtn = new QPushButton(QStringLiteral("Find Next"), topCard);
+    m_wrapCheck = new QCheckBox(QStringLiteral("Word wrap"), topCard);
     m_wrapCheck->setChecked(true);
-    m_hexCheck = new QCheckBox(QStringLiteral("Hex"), this);
+    m_hexCheck = new QCheckBox(QStringLiteral("Hex"), topCard);
 
     topBar->addWidget(m_findEdit, 1);
     topBar->addWidget(findBtn);
     topBar->addWidget(m_wrapCheck);
     topBar->addWidget(m_hexCheck);
-    mainLayout->addLayout(topBar);
+    mainLayout->addWidget(topCard);
 
     m_edit = new QPlainTextEdit(this);
     m_edit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
@@ -102,17 +110,21 @@ TextViewerEditorDialog::TextViewerEditorDialog(const QString &filePath,
 
     auto *bottomBar = new QHBoxLayout();
     m_statusLabel = new QLabel(this);
+    m_statusLabel->setProperty("muted", true);
     bottomBar->addWidget(m_statusLabel, 1);
 
     if (m_editable)
     {
         m_saveBtn = new QPushButton(QStringLiteral("Save"), this);
         m_saveBtn->setShortcut(QKeySequence::Save);
+        m_saveBtn->setProperty("primary", true);
         bottomBar->addWidget(m_saveBtn);
         connect(m_saveBtn, &QPushButton::clicked, this, &TextViewerEditorDialog::onSave);
     }
 
     auto *closeBtn = new QPushButton(QStringLiteral("Close"), this);
+    if (!m_editable)
+        closeBtn->setProperty("primary", true);
     bottomBar->addWidget(closeBtn);
     mainLayout->addLayout(bottomBar);
 

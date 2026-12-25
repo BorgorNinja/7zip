@@ -4,6 +4,7 @@
 #include "core/BenchmarkService.h"
 #include "core/FileSystemService.h"
 #include "core/HashService.h"
+#include "dialogs/AppTheme.h"
 #include "dialogs/BenchmarkDialog.h"
 #include "dialogs/CompressDialog.h"
 #include "dialogs/DialogUtils.h"
@@ -528,6 +529,8 @@ int main(int argc, char *argv[])
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("7-Zip"));
     app.setApplicationDisplayName(QStringLiteral("7-Zip"));
+    app.setOrganizationName(QStringLiteral("7-Zip"));
+    SevenZip::UI::AppTheme::applySavedTheme(app);
     app.setWindowIcon(SevenZip::UI::sevenZipWindowIcon());
 
     // Locate bundled 7z.so beside 7zG executable if available

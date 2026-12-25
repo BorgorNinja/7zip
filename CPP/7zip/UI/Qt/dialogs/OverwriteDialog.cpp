@@ -1,10 +1,12 @@
 #include "OverwriteDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
+#include "ModernIcons.h"
 
 #include "common/FormatHelpers.h"
 
-#include <QFileIconProvider>
 #include <QFileInfo>
+#include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -19,46 +21,69 @@ OverwriteDialog::OverwriteDialog(QWidget *parent)
 {
     setWindowTitle(tr("Confirm File Replace"));
     setModal(true);
-    setMinimumWidth(520);
+    setMinimumWidth(600);
     applySevenZipIcon(this);
 
     auto *mainLayout = new QVBoxLayout(this);
-    mainLayout->setSpacing(10);
+    mainLayout->setContentsMargins(16, 16, 16, 16);
+    mainLayout->setSpacing(12);
 
-    auto *headerLabel = new QLabel(tr("Destination folder already contains processed file."), this);
-    mainLayout->addWidget(headerLabel);
+    auto *titleRow = new QHBoxLayout();
+    titleRow->setSpacing(10);
+    auto *warnIcon = new QLabel(this);
+    warnIcon->setPixmap(ModernIcons::navIcon(NavActionIcon::Warning, AppTheme::isDarkActive()).pixmap(22, 22));
+    warnIcon->setFixedSize(24, 24);
+    titleRow->addWidget(warnIcon, 0, Qt::AlignTop);
 
-    auto *q1Label = new QLabel(tr("Would you like to replace the existing file"), this);
-    mainLayout->addWidget(q1Label);
+    auto *titleCol = new QVBoxLayout();
+    titleCol->setSpacing(2);
+    auto *headerLabel = new QLabel(tr("Destination folder already contains this file."), this);
+    QFont hf = headerLabel->font();
+    hf.setBold(true);
+    headerLabel->setFont(hf);
+    auto *subLabel = new QLabel(tr("Would you like to replace the existing file with the incoming file?"), this);
+    subLabel->setProperty("muted", true);
+    subLabel->setWordWrap(true);
+    titleCol->addWidget(headerLabel);
+    titleCol->addWidget(subLabel);
+    titleRow->addLayout(titleCol, 1);
+    mainLayout->addLayout(titleRow);
 
-    auto *oldRow = new QHBoxLayout();
-    oldRow->setSpacing(12);
-    m_oldIconLabel = new QLabel(this);
-    m_oldIconLabel->setFixedSize(40, 40);
-    m_oldIconLabel->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
-    m_oldInfoLabel = new QLabel(this);
-    m_oldInfoLabel->setTextFormat(Qt::PlainText);
-    m_oldInfoLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_oldInfoLabel->setWordWrap(true);
-    oldRow->addWidget(m_oldIconLabel);
-    oldRow->addWidget(m_oldInfoLabel, 1);
-    mainLayout->addLayout(oldRow);
+    auto *cardsRow = new QHBoxLayout();
+    cardsRow->setSpacing(12);
 
-    auto *q2Label = new QLabel(tr("with this one?"), this);
-    mainLayout->addWidget(q2Label);
+    auto makeCard = [this](const QString &eyebrow, QLabel *&iconOut, QLabel *&infoOut) {
+        auto *card = new QFrame(this);
+        card->setObjectName(QStringLiteral("compareCard"));
+        auto *cardLay = new QVBoxLayout(card);
+        cardLay->setContentsMargins(12, 10, 12, 12);
+        cardLay->setSpacing(8);
 
-    auto *newRow = new QHBoxLayout();
-    newRow->setSpacing(12);
-    m_newIconLabel = new QLabel(this);
-    m_newIconLabel->setFixedSize(40, 40);
-    m_newIconLabel->setAlignment(Qt::AlignTop | Qt::AlignHCenter);
-    m_newInfoLabel = new QLabel(this);
-    m_newInfoLabel->setTextFormat(Qt::PlainText);
-    m_newInfoLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    m_newInfoLabel->setWordWrap(true);
-    newRow->addWidget(m_newIconLabel);
-    newRow->addWidget(m_newInfoLabel, 1);
-    mainLayout->addLayout(newRow);
+        auto *topLbl = new QLabel(eyebrow, card);
+        topLbl->setProperty("muted", true);
+        QFont ef = topLbl->font();
+        ef.setWeight(QFont::DemiBold);
+        topLbl->setFont(ef);
+        cardLay->addWidget(topLbl);
+
+        auto *row = new QHBoxLayout();
+        row->setSpacing(10);
+        iconOut = new QLabel(card);
+        iconOut->setFixedSize(40, 40);
+        iconOut->setAlignment(Qt::AlignCenter);
+        infoOut = new QLabel(card);
+        infoOut->setTextFormat(Qt::PlainText);
+        infoOut->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        infoOut->setWordWrap(true);
+        row->addWidget(iconOut, 0, Qt::AlignTop);
+        row->addWidget(infoOut, 1);
+        cardLay->addLayout(row, 1);
+        return card;
+    };
+
+    cardsRow->addWidget(makeCard(tr("Existing File"), m_oldIconLabel, m_oldInfoLabel), 1);
+    cardsRow->addWidget(makeCard(tr("Incoming File"), m_newIconLabel, m_newInfoLabel), 1);
+    mainLayout->addLayout(cardsRow);
 
     auto *btnGrid = new QGridLayout();
     btnGrid->setSpacing(8);
@@ -71,6 +96,7 @@ OverwriteDialog::OverwriteDialog(QWidget *parent)
     m_cancelBtn = new QPushButton(tr("&Cancel"), this);
 
     m_yesBtn->setDefault(true);
+    AppTheme::markPrimaryButton(m_yesBtn);
 
     btnGrid->addWidget(m_yesBtn, 0, 0);
     btnGrid->addWidget(m_yesAllBtn, 0, 1);
@@ -144,6 +170,10 @@ void OverwriteDialog::setDefaultButtonIsNo(bool defaultNo)
 {
     m_yesBtn->setDefault(!defaultNo);
     m_noBtn->setDefault(defaultNo);
+    m_yesBtn->setProperty("primary", !defaultNo);
+    m_noBtn->setProperty("primary", defaultNo);
+    AppTheme::repolish(m_yesBtn);
+    AppTheme::repolish(m_noBtn);
     if (defaultNo)
         m_noBtn->setFocus();
     else
@@ -156,7 +186,7 @@ void OverwriteDialog::populateInfo(const QString &path,
                                    const QDateTime &mtime,
                                    bool mtimeDefined,
                                    bool isFolder,
-                                   bool isExistingFile,
+                                   bool /*isExistingFile*/,
                                    QLabel *iconLabel,
                                    QLabel *infoLabel)
 {
@@ -165,8 +195,10 @@ void OverwriteDialog::populateInfo(const QString &path,
     const QString filePart = (slashPos >= 0) ? path.mid(slashPos + 1) : path;
 
     QStringList lines;
-    lines << reduceDisplayString(dirPart);
-    lines << reduceDisplayString(filePart);
+    if (!filePart.isEmpty())
+        lines << reduceDisplayString(filePart);
+    if (!dirPart.isEmpty())
+        lines << reduceDisplayString(dirPart);
     lines << (sizeDefined ? formatDetailedBytes(size) : QString());
     if (mtimeDefined && mtime.isValid())
     {
@@ -175,13 +207,9 @@ void OverwriteDialog::populateInfo(const QString &path,
     }
     infoLabel->setText(lines.join(QLatin1Char('\n')));
 
-    QFileIconProvider iconProvider;
-    QIcon icon;
-    if (isExistingFile && QFileInfo::exists(path))
-        icon = iconProvider.icon(QFileInfo(path));
-    else
-        icon = iconProvider.icon(isFolder ? QFileIconProvider::Folder : QFileIconProvider::File);
-    iconLabel->setPixmap(icon.pixmap(32, 32));
+    const QString ext = QFileInfo(path).suffix();
+    const QIcon icon = ModernIcons::fileTypeIcon(ext, isFolder, false, false, AppTheme::isDarkActive());
+    iconLabel->setPixmap(icon.pixmap(40, 40));
 }
 
 void OverwriteDialog::finishWithDecision(Core::OverwriteDecision decision)

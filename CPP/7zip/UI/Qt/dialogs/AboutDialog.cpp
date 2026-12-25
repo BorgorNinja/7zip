@@ -1,15 +1,16 @@
 #include "AboutDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
+#include "ModernIcons.h"
 
 #include "core/ArchiveService.h"
 
 #include "C/7zVersion.h"
 
 #include <QDesktopServices>
-#include <QDialogButtonBox>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QPixmap>
 #include <QPushButton>
 #include <QUrl>
 #include <QVBoxLayout>
@@ -22,19 +23,29 @@ AboutDialog::AboutDialog(QWidget *parent)
 {
     setWindowTitle(tr("About 7-Zip"));
     setModal(true);
-    setMinimumWidth(340);
+    setMinimumWidth(420);
     applySevenZipIcon(this);
 
-    auto *layout = new QVBoxLayout(this);
-    layout->setSpacing(10);
+    const bool dark = AppTheme::isDarkActive();
 
-    auto *logoLabel = new QLabel(this);
-    QPixmap logo(QStringLiteral(":/icons/7zip_logo.png"));
-    if (logo.isNull())
-        logo = QPixmap(QStringLiteral(":/icons/7zip_48.png"));
-    if (!logo.isNull())
-        logoLabel->setPixmap(logo);
-    layout->addWidget(logoLabel);
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(16, 16, 16, 16);
+    layout->setSpacing(12);
+
+    auto *heroCard = new QFrame(this);
+    heroCard->setObjectName(QStringLiteral("dialogHeroCard"));
+    auto *heroLayout = new QHBoxLayout(heroCard);
+    heroLayout->setContentsMargins(14, 14, 14, 14);
+    heroLayout->setSpacing(14);
+
+    auto *logoLabel = new QLabel(heroCard);
+    logoLabel->setPixmap(ModernIcons::sevenZipEmblemPixmap(64, dark));
+    logoLabel->setAlignment(Qt::AlignCenter);
+    logoLabel->setFixedSize(64, 64);
+    heroLayout->addWidget(logoLabel, 0, Qt::AlignTop);
+
+    auto *metaCol = new QVBoxLayout();
+    metaCol->setSpacing(4);
 
     QString versionStr = Core::ArchiveService::instance().engineVersion();
     if (versionStr.isEmpty())
@@ -42,24 +53,33 @@ AboutDialog::AboutDialog(QWidget *parent)
     else if (!versionStr.startsWith(QStringLiteral("7-Zip")))
         versionStr.prepend(QStringLiteral("7-Zip "));
 
-    auto *verLabel = new QLabel(versionStr, this);
-    QFont boldFont = verLabel->font();
-    boldFont.setBold(true);
-    verLabel->setFont(boldFont);
-    layout->addWidget(verLabel);
+    auto *verLabel = new QLabel(versionStr, heroCard);
+    QFont titleFont = verLabel->font();
+    titleFont.setPointSize(titleFont.pointSize() + 3);
+    titleFont.setBold(true);
+    verLabel->setFont(titleFont);
+    metaCol->addWidget(verLabel);
 
-    auto *dateLabel = new QLabel(QStringLiteral(MY_DATE), this);
-    layout->addWidget(dateLabel);
+    auto *dateLabel = new QLabel(tr("Release %1").arg(QStringLiteral(MY_DATE)), heroCard);
+    dateLabel->setProperty("muted", true);
+    metaCol->addWidget(dateLabel);
 
     QString copyright = Core::ArchiveService::instance().engineCopyright();
     if (copyright.isEmpty())
         copyright = QStringLiteral(MY_COPYRIGHT_CR);
-    auto *copyLabel = new QLabel(copyright, this);
-    layout->addWidget(copyLabel);
+    auto *copyLabel = new QLabel(copyright, heroCard);
+    copyLabel->setProperty("muted", true);
+    copyLabel->setWordWrap(true);
+    metaCol->addWidget(copyLabel);
+    metaCol->addStretch(1);
+
+    heroLayout->addLayout(metaCol, 1);
+    layout->addWidget(heroCard);
 
     auto *infoLabel = new QLabel(
         tr("7-Zip is free software (Qt6 Linux port)."),
         this);
+    infoLabel->setProperty("muted", true);
     infoLabel->setWordWrap(true);
     layout->addWidget(infoLabel);
 
@@ -73,6 +93,7 @@ AboutDialog::AboutDialog(QWidget *parent)
 
     auto *okBtn = new QPushButton(tr("OK"), this);
     okBtn->setDefault(true);
+    AppTheme::markPrimaryButton(okBtn);
     connect(okBtn, &QPushButton::clicked, this, &QDialog::accept);
     btnRow->addWidget(okBtn);
 

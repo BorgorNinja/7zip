@@ -10,6 +10,7 @@
 #include "SettingsService.h"
 
 #include "dialogs/AboutDialog.h"
+#include "dialogs/AppTheme.h"
 #include "dialogs/BenchmarkDialog.h"
 #include "dialogs/ComboDialog.h"
 #include "dialogs/CompressDialog.h"
@@ -20,6 +21,7 @@
 #include "dialogs/LinkDialog.h"
 #include "dialogs/ListViewDialog.h"
 #include "dialogs/MessagesDialog.h"
+#include "dialogs/ModernIcons.h"
 #include "dialogs/OptionsDialog.h"
 #include "dialogs/PasswordDialog.h"
 #include "dialogs/ProgressDialog.h"
@@ -35,6 +37,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QHBoxLayout>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
@@ -43,7 +46,9 @@
 #include <QSplitter>
 #include <QTemporaryDir>
 #include <QToolBar>
+#include <QToolButton>
 #include <QUrl>
+#include <QVBoxLayout>
 
 namespace SevenZip {
 namespace FM {
@@ -117,15 +122,22 @@ MainWindow::MainWindow(const QString &initialPath,
 {
     setWindowTitle(QStringLiteral("7-Zip File Manager"));
     setWindowIcon(UI::sevenZipWindowIcon());
-    resize(1024, 680);
+    resize(1120, 700);
 
-    m_splitter = new QSplitter(Qt::Horizontal, this);
+    auto *centralHost = new QWidget(this);
+    auto *centralLayout = new QVBoxLayout(centralHost);
+    centralLayout->setContentsMargins(8, 8, 8, 8);
+    centralLayout->setSpacing(0);
+
+    m_splitter = new QSplitter(Qt::Horizontal, centralHost);
+    m_splitter->setHandleWidth(6);
     m_splitter->setChildrenCollapsible(false);
     m_panels[0] = new PanelWidget(0, m_splitter);
     m_panels[1] = new PanelWidget(1, m_splitter);
     m_splitter->addWidget(m_panels[0]);
     m_splitter->addWidget(m_panels[1]);
-    setCentralWidget(m_splitter);
+    centralLayout->addWidget(m_splitter);
+    setCentralWidget(centralHost);
 
     for (int i = 0; i < 2; ++i)
     {
@@ -249,6 +261,11 @@ void MainWindow::setTwoPanels(bool twoPanels)
         m_panels[other]->setVisible(false);
         m_panels[other]->setEnabled(false);
     }
+    if (m_cornerPanelsBtn)
+    {
+        const QSignalBlocker blocker(m_cornerPanelsBtn);
+        m_cornerPanelsBtn->setChecked(m_numPanels == 2);
+    }
     onPanelFocused(m_activePanel);
 }
 
@@ -315,6 +332,36 @@ void MainWindow::buildMenus()
         auto *scSetBm = new QShortcut(QKeySequence(QStringLiteral("Alt+Shift+%1").arg(i)), this);
         connect(scSetBm, &QShortcut::activated, this, [this, i]() { onSetBookmark(i); });
     }
+
+    auto *corner = new QWidget(menuBar());
+    auto *cornerLayout = new QHBoxLayout(corner);
+    cornerLayout->setContentsMargins(0, 2, 6, 2);
+    cornerLayout->setSpacing(4);
+
+    m_cornerThemeBtn = new QToolButton(corner);
+    m_cornerThemeBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_cornerThemeBtn->setIconSize(QSize(14, 14));
+    m_cornerThemeBtn->setToolTip(tr("Cycle Theme (Auto / Light / Dark)"));
+    UI::AppTheme::markMiniNavButton(m_cornerThemeBtn);
+    connect(m_cornerThemeBtn, &QToolButton::clicked, this, [this]() {
+        const int cur = UI::AppTheme::intFromMode(UI::AppTheme::currentMode());
+        const int next = (cur + 1) % 3;
+        applyThemeMode(next, true);
+    });
+    cornerLayout->addWidget(m_cornerThemeBtn);
+
+    m_cornerPanelsBtn = new QToolButton(corner);
+    m_cornerPanelsBtn->setCheckable(true);
+    m_cornerPanelsBtn->setChecked(m_numPanels == 2);
+    m_cornerPanelsBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    m_cornerPanelsBtn->setIconSize(QSize(14, 14));
+    m_cornerPanelsBtn->setText(tr("2 Panels"));
+    m_cornerPanelsBtn->setToolTip(tr("Toggle Dual-Pane View (F9)"));
+    UI::AppTheme::markMiniNavButton(m_cornerPanelsBtn);
+    connect(m_cornerPanelsBtn, &QToolButton::clicked, this, &MainWindow::toggleTwoPanels);
+    cornerLayout->addWidget(m_cornerPanelsBtn);
+
+    menuBar()->setCornerWidget(corner, Qt::TopRightCorner);
 }
 
 void MainWindow::buildToolbars()
@@ -360,18 +407,18 @@ void MainWindow::buildToolbars()
 
 void MainWindow::updateToolbarAppearance()
 {
-    const QSize iconSz = m_largeButtons ? QSize(48, 36) : QSize(24, 24);
+    const QSize iconSz = m_largeButtons ? QSize(32, 32) : QSize(22, 22);
     const Qt::ToolButtonStyle style =
         m_showButtonsText ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonIconOnly;
-    const QString suffix = m_largeButtons ? QStringLiteral("_large.png") : QStringLiteral("_small.png");
+    const bool dark = UI::AppTheme::isDarkActive();
 
-    m_tbAddAction->setIcon(QIcon(QStringLiteral(":/icons/add") + suffix));
-    m_tbExtractAction->setIcon(QIcon(QStringLiteral(":/icons/extract") + suffix));
-    m_tbTestAction->setIcon(QIcon(QStringLiteral(":/icons/test") + suffix));
-    m_tbCopyAction->setIcon(QIcon(QStringLiteral(":/icons/copy") + suffix));
-    m_tbMoveAction->setIcon(QIcon(QStringLiteral(":/icons/move") + suffix));
-    m_tbDeleteAction->setIcon(QIcon(QStringLiteral(":/icons/delete") + suffix));
-    m_tbInfoAction->setIcon(QIcon(QStringLiteral(":/icons/info") + suffix));
+    m_tbAddAction->setIcon(UI::ModernIcons::toolbarIcon(UI::ToolbarActionIcon::Add, dark));
+    m_tbExtractAction->setIcon(UI::ModernIcons::toolbarIcon(UI::ToolbarActionIcon::Extract, dark));
+    m_tbTestAction->setIcon(UI::ModernIcons::toolbarIcon(UI::ToolbarActionIcon::Test, dark));
+    m_tbCopyAction->setIcon(UI::ModernIcons::toolbarIcon(UI::ToolbarActionIcon::Copy, dark));
+    m_tbMoveAction->setIcon(UI::ModernIcons::toolbarIcon(UI::ToolbarActionIcon::Move, dark));
+    m_tbDeleteAction->setIcon(UI::ModernIcons::toolbarIcon(UI::ToolbarActionIcon::Delete, dark));
+    m_tbInfoAction->setIcon(UI::ModernIcons::toolbarIcon(UI::ToolbarActionIcon::Info, dark));
 
     for (QToolBar *tb : {m_archiveToolBar, m_standardToolBar})
     {
@@ -381,6 +428,64 @@ void MainWindow::updateToolbarAppearance()
 
     m_archiveToolBar->setVisible(m_showArchiveToolbar);
     m_standardToolBar->setVisible(m_showStandardToolbar);
+
+    if (m_cornerThemeBtn)
+    {
+        const UI::ThemeMode mode = UI::AppTheme::currentMode();
+        UI::NavActionIcon themeIcon = UI::NavActionIcon::ThemeAuto;
+        QString label = tr("Auto");
+        if (mode == UI::ThemeMode::Light)
+        {
+            themeIcon = UI::NavActionIcon::ThemeLight;
+            label = tr("Light");
+        }
+        else if (mode == UI::ThemeMode::Dark)
+        {
+            themeIcon = UI::NavActionIcon::ThemeDark;
+            label = tr("Dark");
+        }
+        m_cornerThemeBtn->setIcon(UI::ModernIcons::navIcon(themeIcon, dark));
+        m_cornerThemeBtn->setText(label);
+    }
+    if (m_cornerPanelsBtn)
+    {
+        m_cornerPanelsBtn->setIcon(UI::ModernIcons::navIcon(
+            m_numPanels == 2 ? UI::NavActionIcon::DualPane : UI::NavActionIcon::SinglePane, dark));
+        const QSignalBlocker blocker(m_cornerPanelsBtn);
+        m_cornerPanelsBtn->setChecked(m_numPanels == 2);
+    }
+}
+
+void MainWindow::applyThemeMode(int modeInt, bool persist)
+{
+    const UI::ThemeMode mode = UI::AppTheme::modeFromInt(modeInt);
+    if (QApplication *app = qobject_cast<QApplication *>(QApplication::instance()))
+        UI::AppTheme::applyTheme(*app, mode);
+
+    if (persist)
+    {
+        auto &svc = Core::SettingsService::instance();
+        Core::FmViewSettings fm = svc.fmSettings();
+        fm.uiTheme = UI::AppTheme::intFromMode(mode);
+        svc.setFmSettings(fm);
+        svc.sync();
+    }
+
+    refreshThemeVisuals();
+}
+
+void MainWindow::refreshThemeVisuals()
+{
+    setWindowIcon(UI::sevenZipWindowIcon());
+    updateToolbarAppearance();
+    for (int i = 0; i < 2; ++i)
+    {
+        if (m_panels[i])
+        {
+            m_panels[i]->invalidateTheme();
+            m_panels[i]->setPanelActiveVisual(i == m_activePanel);
+        }
+    }
 }
 
 void MainWindow::populateFileMenu(QMenu *menu, bool isProgramMenu)
@@ -641,7 +746,8 @@ void MainWindow::onViewMenuAboutToShow()
     // Time precision popup
     const QDateTime nowDt = QDateTime::currentDateTime();
     QMenu *timeMenu = m_viewMenu->addMenu(
-        Z7Qt::formatDateTime(nowDt, Z7Qt::TimestampPrecision::Day, m_showUtc));
+        tr("Timestamp Format (%1)").arg(
+            Z7Qt::formatDateTime(nowDt, Z7Qt::TimestampPrecision::Day, m_showUtc)));
     auto *timeGroup = new QActionGroup(timeMenu);
     const QList<Z7Qt::TimestampPrecision> levels = {
         Z7Qt::TimestampPrecision::Day,
@@ -671,6 +777,30 @@ void MainWindow::onViewMenuAboutToShow()
         m_panels[0]->setShowUtc(m_showUtc);
         m_panels[1]->setShowUtc(m_showUtc);
     });
+
+    // Theme submenu
+    QMenu *themeMenu = m_viewMenu->addMenu(tr("Theme"));
+    auto *themeGroup = new QActionGroup(themeMenu);
+    const int curTheme = UI::AppTheme::intFromMode(UI::AppTheme::currentMode());
+    const struct {
+        const char *label;
+        int mode;
+    } themes[] = {
+        {"System (Auto)", 0},
+        {"Light", 1},
+        {"Dark", 2}
+    };
+    for (const auto &t : themes)
+    {
+        QAction *act = themeMenu->addAction(tr(t.label));
+        act->setCheckable(true);
+        act->setChecked(curTheme == t.mode);
+        themeGroup->addAction(act);
+        const int modeVal = t.mode;
+        connect(act, &QAction::triggered, this, [this, modeVal]() {
+            applyThemeMode(modeVal, true);
+        });
+    }
 
     // Toolbars submenu
     QMenu *tbMenu = m_viewMenu->addMenu(tr("Toolbars"));
@@ -1608,7 +1738,7 @@ void MainWindow::onProperties()
                 dlg.addProperty(tr("Files"), QString::number(pr->numSubFiles));
                 dlg.addProperty(tr("Size"), UI::formatDetailedBytes(pr->size));
                 dlg.addSeparator();
-                dlg.setArchiveInfo(info, {});
+                dlg.appendArchiveInfo(info);
             }
         }
         else
@@ -2655,6 +2785,7 @@ void MainWindow::onOptions()
         const Core::FmViewSettings fm = Core::SettingsService::instance().fmSettings();
         m_panels[0]->applyFmSettings(fm);
         m_panels[1]->applyFmSettings(fm);
+        refreshThemeVisuals();
         refreshBothPanels();
     });
     if (dlg.exec() == QDialog::Accepted)
@@ -2662,6 +2793,7 @@ void MainWindow::onOptions()
         const Core::FmViewSettings fm = Core::SettingsService::instance().fmSettings();
         m_panels[0]->applyFmSettings(fm);
         m_panels[1]->applyFmSettings(fm);
+        refreshThemeVisuals();
         refreshBothPanels();
     }
 }

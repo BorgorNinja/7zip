@@ -1,4 +1,5 @@
 #include "ExtractDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
 
 #include "core/SettingsService.h"
@@ -23,60 +24,70 @@ ExtractDialog::ExtractDialog(QWidget *parent)
 {
     setWindowTitle(tr("Extract"));
     setModal(true);
-    setMinimumWidth(540);
+    setMinimumWidth(580);
     applySevenZipIcon(this);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(14, 14, 14, 14);
     mainLayout->setSpacing(10);
 
-    auto *extractToLabel = new QLabel(tr("E&xtract to:"), this);
-    mainLayout->addWidget(extractToLabel);
+    auto *destGroup = new QGroupBox(tr("Destination"), this);
+    auto *destLayout = new QVBoxLayout(destGroup);
+    destLayout->setSpacing(8);
+
+    auto *extractToLabel = new QLabel(tr("E&xtract to:"), destGroup);
+    destLayout->addWidget(extractToLabel);
 
     auto *pathRow = new QHBoxLayout();
-    m_pathCombo = new QComboBox(this);
+    pathRow->setSpacing(6);
+    m_pathCombo = new QComboBox(destGroup);
     m_pathCombo->setEditable(true);
     m_pathCombo->setInsertPolicy(QComboBox::NoInsert);
     extractToLabel->setBuddy(m_pathCombo);
     pathRow->addWidget(m_pathCombo, 1);
 
-    auto *browseBtn = new QPushButton(QStringLiteral("..."), this);
+    auto *browseBtn = new QPushButton(QStringLiteral("..."), destGroup);
     browseBtn->setFixedWidth(36);
     browseBtn->setToolTip(tr("Specify a location for extracted files"));
     pathRow->addWidget(browseBtn);
-    mainLayout->addLayout(pathRow);
-
-    auto *columnsRow = new QHBoxLayout();
-    columnsRow->setSpacing(18);
-
-    // Left column: sub-folder split, path mode, elim dup, overwrite mode
-    auto *leftCol = new QVBoxLayout();
-    leftCol->setSpacing(8);
+    destLayout->addLayout(pathRow);
 
     auto *splitRow = new QHBoxLayout();
-    m_splitDestCheck = new QCheckBox(this);
+    splitRow->setSpacing(8);
+    m_splitDestCheck = new QCheckBox(tr("Subfolder:"), destGroup);
     m_splitDestCheck->setToolTip(tr("Extract into archive-named subfolder"));
-    m_subDirEdit = new QLineEdit(this);
+    m_subDirEdit = new QLineEdit(destGroup);
     splitRow->addWidget(m_splitDestCheck);
     splitRow->addWidget(m_subDirEdit, 1);
-    leftCol->addLayout(splitRow);
+    destLayout->addLayout(splitRow);
 
-    auto *pathModeLabel = new QLabel(tr("Path mode:"), this);
+    mainLayout->addWidget(destGroup);
+
+    auto *columnsRow = new QHBoxLayout();
+    columnsRow->setSpacing(12);
+
+    // Left card: path mode, elim dup, overwrite mode
+    auto *optsGroup = new QGroupBox(tr("Extraction Options"), this);
+    auto *leftCol = new QVBoxLayout(optsGroup);
+    leftCol->setSpacing(8);
+
+    auto *pathModeLabel = new QLabel(tr("Path mode:"), optsGroup);
     leftCol->addWidget(pathModeLabel);
 
-    m_pathModeCombo = new QComboBox(this);
+    m_pathModeCombo = new QComboBox(optsGroup);
     m_pathModeCombo->addItem(tr("Full pathnames"), static_cast<int>(Core::ExtractPathMode::FullPaths));
     m_pathModeCombo->addItem(tr("No pathnames"), static_cast<int>(Core::ExtractPathMode::NoPaths));
     m_pathModeCombo->addItem(tr("Absolute pathnames"), static_cast<int>(Core::ExtractPathMode::AbsPaths));
     pathModeLabel->setBuddy(m_pathModeCombo);
     leftCol->addWidget(m_pathModeCombo);
 
-    m_elimDupCheck = new QCheckBox(tr("Eliminate duplication of root folder"), this);
+    m_elimDupCheck = new QCheckBox(tr("Eliminate duplication of root folder"), optsGroup);
     leftCol->addWidget(m_elimDupCheck);
 
-    auto *overwriteLabel = new QLabel(tr("Overwrite mode:"), this);
+    auto *overwriteLabel = new QLabel(tr("Overwrite mode:"), optsGroup);
     leftCol->addWidget(overwriteLabel);
 
-    m_overwriteModeCombo = new QComboBox(this);
+    m_overwriteModeCombo = new QComboBox(optsGroup);
     m_overwriteModeCombo->addItem(tr("Ask before overwrite"), static_cast<int>(Core::OverwriteMode::Ask));
     m_overwriteModeCombo->addItem(tr("Overwrite without prompt"), static_cast<int>(Core::OverwriteMode::Overwrite));
     m_overwriteModeCombo->addItem(tr("Skip existing files"), static_cast<int>(Core::OverwriteMode::Skip));
@@ -86,31 +97,37 @@ ExtractDialog::ExtractDialog(QWidget *parent)
     leftCol->addWidget(m_overwriteModeCombo);
     leftCol->addStretch(1);
 
-    // Right column: Password group + Restore file security
+    // Right column: Password card + Security options
     auto *rightCol = new QVBoxLayout();
     rightCol->setSpacing(10);
 
     auto *pwdGroup = new QGroupBox(tr("Password"), this);
     auto *pwdLayout = new QVBoxLayout(pwdGroup);
+    pwdLayout->setSpacing(8);
     m_passwordEdit = new QLineEdit(pwdGroup);
     m_passwordEdit->setEchoMode(QLineEdit::Password);
+    m_passwordEdit->setPlaceholderText(tr("Leave empty if unencrypted"));
     pwdLayout->addWidget(m_passwordEdit);
 
     m_showPasswordCheck = new QCheckBox(tr("Show Password"), pwdGroup);
     pwdLayout->addWidget(m_showPasswordCheck);
     rightCol->addWidget(pwdGroup);
 
-    m_ntSecurityCheck = new QCheckBox(tr("Restore file security"), this);
-    rightCol->addWidget(m_ntSecurityCheck);
-    rightCol->addStretch(1);
+    auto *secGroup = new QGroupBox(tr("Security"), this);
+    auto *secLayout = new QVBoxLayout(secGroup);
+    m_ntSecurityCheck = new QCheckBox(tr("Restore file security"), secGroup);
+    secLayout->addWidget(m_ntSecurityCheck);
+    secLayout->addStretch(1);
+    rightCol->addWidget(secGroup, 1);
 
-    columnsRow->addLayout(leftCol, 1);
+    columnsRow->addWidget(optsGroup, 1);
     columnsRow->addLayout(rightCol, 1);
     mainLayout->addLayout(columnsRow);
 
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Help,
         this);
+    AppTheme::markPrimaryButton(buttons->button(QDialogButtonBox::Ok));
     connect(buttons, &QDialogButtonBox::accepted, this, &ExtractDialog::onAccepted);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(buttons->button(QDialogButtonBox::Help), &QPushButton::clicked, this, &ExtractDialog::onHelp);

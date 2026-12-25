@@ -170,6 +170,7 @@ public:
 
     void setShowRealFileIcons(bool showReal);
     bool showRealFileIcons() const { return m_showRealFileIcons; }
+    void invalidateIcons();
 
     void setAlternativeSelection(bool enabled);
     bool isAlternativeSelection() const { return m_alternativeSelection; }

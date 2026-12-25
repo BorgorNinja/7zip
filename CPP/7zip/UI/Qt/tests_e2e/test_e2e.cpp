@@ -1272,11 +1272,20 @@ private slots:
         QVERIFY(p1->bindToPath(outer7z));
         QVERIFY(p1->isArchiveFolder());
 
-        // Check natural numeric sorting: file2.txt comes before file10.txt in Panel 0
-        p0->sortByPropId(kpidName);
-        const int r2 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file2.txt"));
-        const int r10 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file10.txt"));
+        // Check initial ascending natural numeric sorting: file2.txt comes before file10.txt in Panel 0
+        int r2 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file2.txt"));
+        int r10 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file10.txt"));
         QVERIFY(r2 >= 0 && r10 >= 0 && r2 < r10);
+
+        // Toggling sort by Name flips to descending and back to ascending
+        p0->sortByPropId(kpidName);
+        r2 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file2.txt"));
+        r10 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file10.txt"));
+        QVERIFY(r10 < r2);
+        p0->sortByPropId(kpidName);
+        r2 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file2.txt"));
+        r10 = p0->model()->findRowByNameOrRelPath(QStringLiteral("file10.txt"));
+        QVERIFY(r2 < r10);
 
         checkWidgetGeometryAndShot(&win, QStringLiteral("e2e_7zfm_2pane.png"));
 

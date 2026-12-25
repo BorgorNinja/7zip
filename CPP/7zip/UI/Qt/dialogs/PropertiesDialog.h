@@ -30,6 +30,7 @@ public:
     void setProperties(const QList<Core::ArchiveProperty> &properties);
     void setArchiveInfo(const Core::ArchiveInfo &info,
                         const QList<Core::ArchiveProperty> &itemProperties = {});
+    void appendArchiveInfo(const Core::ArchiveInfo &info);
     void setArchiveItem(const Core::ArchiveItem &item,
                         const QList<Core::ArchiveProperty> &extraProperties = {},
                         const Core::ArchiveInfo *archiveInfo = nullptr);

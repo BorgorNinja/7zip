@@ -15,23 +15,15 @@
 #include <QTreeWidget>
 #include <QUrl>
 
+#include "AppTheme.h"
+#include "ModernIcons.h"
+
 namespace SevenZip {
 namespace UI {
 
 QIcon sevenZipWindowIcon()
 {
-    QIcon icon;
-    const QString paths[] = {
-        QStringLiteral(":/icons/7zip_16.png"),
-        QStringLiteral(":/icons/7zip_32.png"),
-        QStringLiteral(":/icons/7zip_48.png")
-    };
-    for (const QString &p : paths)
-    {
-        if (QFileInfo::exists(p))
-            icon.addFile(p);
-    }
-    return icon;
+    return ModernIcons::sevenZipAppIcon(AppTheme::isDarkActive());
 }
 
 void applySevenZipIcon(QDialog *dialog)

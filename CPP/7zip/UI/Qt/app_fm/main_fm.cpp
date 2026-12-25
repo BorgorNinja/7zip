@@ -1,5 +1,6 @@
 #include "common/QtStringUtils.h"
 #include "core/ArchiveService.h"
+#include "dialogs/AppTheme.h"
 #include "dialogs/DialogUtils.h"
 #include "fm/MainWindow.h"
 
@@ -28,6 +29,7 @@ int main(int argc, char *argv[])
     app.setApplicationName(QStringLiteral("7-Zip File Manager"));
     app.setApplicationDisplayName(QStringLiteral("7-Zip File Manager"));
     app.setOrganizationName(QStringLiteral("7-Zip"));
+    SevenZip::UI::AppTheme::applySavedTheme(app);
     app.setWindowIcon(SevenZip::UI::sevenZipWindowIcon());
 
     const QString local7zSo = QCoreApplication::applicationDirPath() + QStringLiteral("/7z.so");

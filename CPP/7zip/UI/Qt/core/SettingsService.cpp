@@ -89,6 +89,7 @@ FmViewSettings SettingsService::fmSettings() const
     s.alternativeSelection = d->settings->value(QStringLiteral("AlternativeSelection"), false).toBool();
     s.showSystemMenu = d->settings->value(QStringLiteral("ShowSystemMenu"), false).toBool();
     s.showHidden = d->settings->value(QStringLiteral("ShowHidden"), true).toBool();
+    s.uiTheme = qBound(0, d->settings->value(QStringLiteral("Theme"), 0).toInt(), 2);
     d->settings->endGroup();
 
     s.largePages = d->settings->value(QStringLiteral("LargePages"), false).toBool();
@@ -108,6 +109,7 @@ void SettingsService::setFmSettings(const FmViewSettings &s)
     d->settings->setValue(QStringLiteral("AlternativeSelection"), s.alternativeSelection);
     d->settings->setValue(QStringLiteral("ShowSystemMenu"), s.showSystemMenu);
     d->settings->setValue(QStringLiteral("ShowHidden"), s.showHidden);
+    d->settings->setValue(QStringLiteral("Theme"), qBound(0, s.uiTheme, 2));
     d->settings->endGroup();
 
     d->settings->setValue(QStringLiteral("LargePages"), s.largePages);

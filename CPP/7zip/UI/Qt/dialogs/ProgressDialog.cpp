@@ -8,6 +8,7 @@
 
 #include <QCloseEvent>
 #include <QDateTime>
+#include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -35,22 +36,31 @@ ProgressDialog::ProgressDialog(QWidget *parent)
     qRegisterMetaType<SevenZip::Core::OperationResult>("SevenZip::Core::OperationResult");
     setWindowTitle(m_baseTitle);
     setModal(true);
-    resize(600, 340);
-    setMinimumSize(480, 260);
+    resize(580, 250);
+    setMinimumSize(480, 220);
     applySevenZipIcon(this);
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(14, 14, 14, 14);
     mainLayout->setSpacing(10);
 
-    // 2-column statistics grid matching ProgressDialog2a.rc
-    auto *statsGrid = new QGridLayout();
+    // 2-column statistics card matching ProgressDialog2a.rc
+    auto *statsCard = new QFrame(this);
+    statsCard->setObjectName(QStringLiteral("statsCard"));
+    auto *statsGrid = new QGridLayout(statsCard);
+    statsGrid->setContentsMargins(12, 10, 12, 10);
     statsGrid->setHorizontalSpacing(14);
-    statsGrid->setVerticalSpacing(4);
+    statsGrid->setVerticalSpacing(5);
     statsGrid->setColumnStretch(1, 1);
     statsGrid->setColumnStretch(3, 1);
 
-    auto makeValLabel = [this]() {
-        auto *lbl = new QLabel(this);
+    auto makeKeyLabel = [statsCard](const QString &text) {
+        auto *lbl = new QLabel(text, statsCard);
+        lbl->setProperty("muted", true);
+        return lbl;
+    };
+    auto makeValLabel = [statsCard]() {
+        auto *lbl = new QLabel(statsCard);
         lbl->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         return lbl;
     };
@@ -58,40 +68,41 @@ ProgressDialog::ProgressDialog(QWidget *parent)
     m_elapsedVal = makeValLabel();
     m_remainingVal = makeValLabel();
     m_filesVal = makeValLabel();
-    m_errorsLabel = new QLabel(tr("Errors:"), this);
+    m_errorsLabel = makeKeyLabel(tr("Errors:"));
     m_errorsVal = makeValLabel();
 
     m_totalVal = makeValLabel();
     m_speedVal = makeValLabel();
     m_processedVal = makeValLabel();
-    m_packedLabel = new QLabel(tr("Compressed size:"), this);
+    m_packedLabel = makeKeyLabel(tr("Compressed size:"));
     m_packedVal = makeValLabel();
-    m_ratioLabel = new QLabel(tr("Compression ratio:"), this);
+    m_ratioLabel = makeKeyLabel(tr("Compression ratio:"));
     m_ratioVal = makeValLabel();
 
-    statsGrid->addWidget(new QLabel(tr("Elapsed time:"), this), 0, 0);
+    statsGrid->addWidget(makeKeyLabel(tr("Elapsed time:")), 0, 0);
     statsGrid->addWidget(m_elapsedVal, 0, 1);
-    statsGrid->addWidget(new QLabel(tr("Remaining time:"), this), 1, 0);
+    statsGrid->addWidget(makeKeyLabel(tr("Remaining time:")), 1, 0);
     statsGrid->addWidget(m_remainingVal, 1, 1);
-    statsGrid->addWidget(new QLabel(tr("Files:"), this), 2, 0);
+    statsGrid->addWidget(makeKeyLabel(tr("Files:")), 2, 0);
     statsGrid->addWidget(m_filesVal, 2, 1);
     statsGrid->addWidget(m_errorsLabel, 3, 0);
     statsGrid->addWidget(m_errorsVal, 3, 1);
 
-    statsGrid->addWidget(new QLabel(tr("Total size:"), this), 0, 2);
+    statsGrid->addWidget(makeKeyLabel(tr("Total size:")), 0, 2);
     statsGrid->addWidget(m_totalVal, 0, 3);
-    statsGrid->addWidget(new QLabel(tr("Speed:"), this), 1, 2);
+    statsGrid->addWidget(makeKeyLabel(tr("Speed:")), 1, 2);
     statsGrid->addWidget(m_speedVal, 1, 3);
-    statsGrid->addWidget(new QLabel(tr("Processed:"), this), 2, 2);
+    statsGrid->addWidget(makeKeyLabel(tr("Processed:")), 2, 2);
     statsGrid->addWidget(m_processedVal, 2, 3);
     statsGrid->addWidget(m_packedLabel, 3, 2);
     statsGrid->addWidget(m_packedVal, 3, 3);
     statsGrid->addWidget(m_ratioLabel, 4, 2);
     statsGrid->addWidget(m_ratioVal, 4, 3);
 
-    mainLayout->addLayout(statsGrid);
+    mainLayout->addWidget(statsCard);
 
     m_statusLabel = new QLabel(this);
+    m_statusLabel->setProperty("muted", true);
     mainLayout->addWidget(m_statusLabel);
 
     m_filePathLabel = new QLabel(QStringLiteral("\n"), this);
@@ -101,7 +112,9 @@ ProgressDialog::ProgressDialog(QWidget *parent)
     m_progressBar = new QProgressBar(this);
     m_progressBar->setRange(0, 1000);
     m_progressBar->setValue(0);
-    m_progressBar->setTextVisible(false);
+    m_progressBar->setTextVisible(true);
+    m_progressBar->setFormat(QStringLiteral("%p%"));
+    m_progressBar->setMinimumHeight(20);
     mainLayout->addWidget(m_progressBar);
 
     m_messagesTree = new QTreeWidget(this);
@@ -632,6 +645,11 @@ void ProgressDialog::showErrorsPanel(bool visible)
     m_errorsLabel->setVisible(visible);
     m_errorsVal->setVisible(visible);
     m_messagesTree->setVisible(visible);
+    if (visible && height() < 360)
+    {
+        setMinimumSize(480, 340);
+        resize(qMax(width(), 600), 360);
+    }
 }
 
 void ProgressDialog::appendMessagesFromSnapshot(const QStringList &msgs)

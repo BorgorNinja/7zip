@@ -31,7 +31,9 @@ HEADERS += \
     BenchmarkDialog.h \
     HashDialog.h \
     ProgressDialog.h \
-    OptionsDialog.h
+    OptionsDialog.h \
+    AppTheme.h \
+    ModernIcons.h
 
 SOURCES += \
     DialogUtils.cpp \
@@ -52,4 +54,6 @@ SOURCES += \
     BenchmarkDialog.cpp \
     HashDialog.cpp \
     ProgressDialog.cpp \
-    OptionsDialog.cpp
+    OptionsDialog.cpp \
+    AppTheme.cpp \
+    ModernIcons.cpp
