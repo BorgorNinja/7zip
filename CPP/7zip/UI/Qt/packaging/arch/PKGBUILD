@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc="7-Zip File Manager and GUI for Linux (Qt6 Widgets port of 7zFM and 7zG)"
 arch=('x86_64')
 url="https://www.7-zip.org/"
-license=('LGPL-2.1-or-later' 'BSD-3-Clause' 'LicenseRef-unRAR')
+license=('LGPL-2.1-or-later' 'BSD-3-Clause' 'BSD-2-Clause' 'LicenseRef-unRAR')
 depends=(
   'qt6-base'
   'libglvnd'
@@ -44,6 +44,10 @@ package() {
     "${qtdir}/packaging/install.sh" install
   install -Dm644 "${qtdir}/../../../.."/"DOC/License.txt" \
     "${pkgdir}/usr/share/licenses/${pkgname}/License.txt"
+  install -Dm644 "${qtdir}/../../../.."/"DOC/copying.txt" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/copying.txt"
+  install -Dm644 "${qtdir}/../../../.."/"DOC/readme.txt" \
+    "${pkgdir}/usr/share/licenses/${pkgname}/readme.txt"
   install -Dm644 "${qtdir}/../../../.."/"DOC/unRarLicense.txt" \
     "${pkgdir}/usr/share/licenses/${pkgname}/unRarLicense.txt"
 }

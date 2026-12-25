@@ -5,7 +5,7 @@ Version:        26.06
 Release:        1%{?dist}
 Summary:        7-Zip File Manager and GUI for Linux (Qt6)
 
-License:        LGPL-2.1-or-later AND BSD-3-Clause AND LicenseRef-unRAR
+License:        LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR
 URL:            https://www.7-zip.org/
 Source0:        7zip-%{version}.tar.gz
 

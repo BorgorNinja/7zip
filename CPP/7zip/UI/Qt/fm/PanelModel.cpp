@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Copyright (C) 1999-2026 Igor Pavlov and Qt6 Linux Port contributors
+// Modified 2026-12-24 / 2026-12-25: Qt6 GUI modernization, theming, and UI fixes.
+
 #include "PanelModel.h"
 
 #include "PropID.h"

@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Copyright (C) 2026 7-Zip Qt6 Linux Port contributors
+// Added 2026-12-24: Modern Auto/Light/Dark Fusion palette and QSS theme support.
+
 #pragma once
 
 #include <QString>

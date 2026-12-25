@@ -56,7 +56,7 @@ stdenv.mkDerivation rec {
   meta = with lib; {
     description = "7-Zip File Manager and GUI for Linux (Qt6 port of 7zFM and 7zG)";
     homepage = "https://www.7-zip.org/";
-    license = with licenses; [ lgpl21Plus bsd3 unfreeRedistributable ];
+    license = with licenses; [ lgpl21Plus bsd3 bsd2 unfreeRedistributable ];
     platforms = platforms.linux;
     mainProgram = "7zFM";
   };

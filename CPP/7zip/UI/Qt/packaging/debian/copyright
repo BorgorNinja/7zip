@@ -2,18 +2,33 @@ Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: 7-Zip
 Upstream-Contact: Igor Pavlov <https://www.7-zip.org/>
 Source: https://github.com/ip7z/7zip
+Comment: Unofficial Qt6 Linux port distributed AS IS without warranty; not endorsed by upstream authors.
 
 Files: *
 Copyright: 1999-2026 Igor Pavlov
-License: LGPL-2.1+ and BSD-3-Clause
+License: LGPL-2.1+
+
+Files: C/ZstdDec.* CPP/7zip/Compress/LzfseDecoder.cpp
+Copyright: 2015-2017 Apple Inc.
+           Facebook, Inc.
+           2018-2026 Igor Pavlov
+License: BSD-3-Clause
+ See DOC/License.txt for full BSD 3-Clause license text and warranty disclaimer.
+
+Files: C/Xxh64.*
+Copyright: 2012-2021 Yann Collet
+           2023-2026 Igor Pavlov
+License: BSD-2-Clause
+ See DOC/License.txt for full BSD 2-Clause license text and warranty disclaimer.
 
 Files: CPP/7zip/Compress/Rar* CPP/7zip/Crypto/Rar*
-Copyright: 1999-2026 Igor Pavlov
+Copyright: Alexander L. Roshal
+           1999-2026 Igor Pavlov
 License: LGPL-2.1+ with unRAR restriction
  See DOC/unRarLicense.txt and DOC/License.txt for full terms.
 
 Files: CPP/7zip/UI/Qt/*
-Copyright: 1999-2026 Igor Pavlov and contributors
+Copyright: 1999-2026 Igor Pavlov and Qt6 Linux Port contributors
 License: LGPL-2.1+
 
 License: LGPL-2.1+
