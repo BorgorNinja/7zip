@@ -350,7 +350,7 @@ def main() -> int:
             (RPMTAG_BUILDTIME, RPM_INT32_TYPE, now),
             (RPMTAG_BUILDHOST, RPM_STRING_TYPE, "localhost"),
             (RPMTAG_SIZE, RPM_INT32_TYPE, total_size),
-            (RPMTAG_LICENSE, RPM_STRING_TYPE, "LGPL-2.1-or-later AND BSD-3-Clause AND LicenseRef-unRAR"),
+            (RPMTAG_LICENSE, RPM_STRING_TYPE, "LGPL-2.1-or-later AND BSD-3-Clause AND BSD-2-Clause AND LicenseRef-unRAR"),
             (RPMTAG_GROUP, RPM_I18NSTRING_TYPE, "Applications/Archiving"),
             (RPMTAG_URL, RPM_STRING_TYPE, "https://www.7-zip.org/"),
             (RPMTAG_OS, RPM_STRING_TYPE, "linux"),

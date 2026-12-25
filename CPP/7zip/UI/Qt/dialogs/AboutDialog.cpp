@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+// Copyright (C) 1999-2026 Igor Pavlov and Qt6 Linux Port contributors
+// Modified 2026-12-24 / 2026-12-25: Qt6 GUI modernization, theming, and UI fixes.
+
 #include "AboutDialog.h"
 #include "AppTheme.h"
 #include "DialogUtils.h"
@@ -77,7 +81,8 @@ AboutDialog::AboutDialog(QWidget *parent)
     layout->addWidget(heroCard);
 
     auto *infoLabel = new QLabel(
-        tr("7-Zip is free software (Qt6 Linux port)."),
+        tr("Unofficial Qt6 Linux port of 7-Zip (LGPL-2.1+ / BSD / unRAR restriction). "
+           "Distributed AS IS without warranty; not endorsed by upstream authors."),
         this);
     infoLabel->setProperty("muted", true);
     infoLabel->setWordWrap(true);

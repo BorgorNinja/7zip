@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Modified 2026-12-24: Added AppTheme and ModernIcons sources and headers.
+
 QT *= core gui widgets
 CONFIG *= staticlib c++17 warn_on
 
