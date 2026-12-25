@@ -1,10 +1,12 @@
 #include "OptionsDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
 
 #include "core/ArchiveService.h"
 #include "core/BenchmarkService.h"
 #include "core/SettingsService.h"
 
+#include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
@@ -29,11 +31,12 @@ OptionsDialog::OptionsDialog(QWidget *parent)
 {
     setWindowTitle(tr("Options"));
     setModal(true);
-    resize(520, 500);
+    resize(540, 520);
     setMinimumSize(460, 440);
     applySevenZipIcon(this);
 
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(12, 12, 12, 12);
     layout->setSpacing(10);
 
     m_tabs = new QTabWidget(this);
@@ -50,6 +53,7 @@ OptionsDialog::OptionsDialog(QWidget *parent)
         this);
     m_applyBtn = m_buttons->button(QDialogButtonBox::Apply);
     m_applyBtn->setEnabled(false);
+    AppTheme::markPrimaryButton(m_buttons->button(QDialogButtonBox::Ok));
 
     connect(m_buttons, &QDialogButtonBox::accepted, this, &OptionsDialog::onAccepted);
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
@@ -299,13 +303,26 @@ QWidget *OptionsDialog::createSettingsPage()
     layout->addWidget(m_largePagesCheck);
     layout->addSpacing(6);
 
+    auto *themeRow = new QHBoxLayout();
+    auto *themeLabel = new QLabel(tr("Color theme:"), page);
+    m_themeCombo = new QComboBox(page);
+    m_themeCombo->addItem(tr("System (Auto)"), 0);
+    m_themeCombo->addItem(tr("Light"), 1);
+    m_themeCombo->addItem(tr("Dark"), 2);
+    themeLabel->setBuddy(m_themeCombo);
+    themeRow->addWidget(themeLabel);
+    themeRow->addWidget(m_themeCombo);
+    themeRow->addStretch(1);
+    layout->addLayout(themeRow);
+    layout->addSpacing(4);
+
     auto *memLabel = new QLabel(tr("Maximum amount of RAM memory usage allowed to unpack archives:"), page);
     memLabel->setWordWrap(true);
     layout->addWidget(memLabel);
 
     auto *memRow = new QHBoxLayout();
     memRow->addSpacing(12);
-    m_memLimitCheck = new QCheckBox(tr(":"), page);
+    m_memLimitCheck = new QCheckBox(tr("Enable RAM limit:"), page);
     m_memLimitSpin = new QSpinBox(page);
     m_memLimitSpin->setMinimum(1);
     m_memLimitSpin->setMaximum(16384);
@@ -325,6 +342,7 @@ QWidget *OptionsDialog::createSettingsPage()
     for (const QCheckBox *chk : checks)
         connect(chk, &QCheckBox::toggled, this, &OptionsDialog::markChanged);
 
+    connect(m_themeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &OptionsDialog::markChanged);
     connect(m_memLimitCheck, &QCheckBox::toggled, this, [this](bool checked) {
         m_memLimitSpin->setEnabled(checked);
         markChanged();
@@ -445,6 +463,12 @@ void OptionsDialog::loadAllPages()
     m_memLimitSpin->setEnabled(hasLimit);
     m_memLimitSpin->setValue(hasLimit ? static_cast<int>(fm.extractMemLimitGB) : 4);
 
+    if (m_themeCombo)
+    {
+        const int tIdx = m_themeCombo->findData(fm.uiTheme);
+        m_themeCombo->setCurrentIndex(tIdx >= 0 ? tIdx : 0);
+    }
+
     // Language page
     m_initialLang = sys.language.isEmpty() ? QStringLiteral("-") : sys.language;
     const int lIdx = m_langCombo->findData(m_initialLang);
@@ -502,8 +526,13 @@ bool OptionsDialog::applyAllPages()
     fm.extractMemLimitGB = m_memLimitCheck->isChecked()
                                ? static_cast<quint32>(m_memLimitSpin->value())
                                : 0u;
+    if (m_themeCombo)
+        fm.uiTheme = m_themeCombo->currentData().toInt();
     svc.setFmSettings(fm);
     svc.sync();
+
+    if (QApplication *app = qobject_cast<QApplication *>(QApplication::instance()))
+        AppTheme::applyTheme(*app, AppTheme::modeFromInt(fm.uiTheme));
 
     m_initialLang = chosenLang;
     m_settingsChanged = true;

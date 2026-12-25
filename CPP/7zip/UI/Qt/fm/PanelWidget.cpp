@@ -6,8 +6,10 @@
 #include "QtStringUtils.h"
 #include "SettingsService.h"
 
+#include "dialogs/AppTheme.h"
 #include "dialogs/ComboDialog.h"
 #include "dialogs/DialogUtils.h"
+#include "dialogs/ModernIcons.h"
 #include "dialogs/PasswordDialog.h"
 #include "dialogs/ProgressDialog.h"
 
@@ -143,7 +145,7 @@ PanelTreeView::PanelTreeView(QWidget *parent)
     setItemsExpandable(false);
     setUniformRowHeights(true);
     setAllColumnsShowFocus(true);
-    setSortingEnabled(true);
+    setSortingEnabled(false);
     setDragEnabled(true);
     setAcceptDrops(true);
     setDropIndicatorShown(true);
@@ -151,9 +153,12 @@ PanelTreeView::PanelTreeView(QWidget *parent)
     setDefaultDropAction(Qt::CopyAction);
     setEditTriggers(QAbstractItemView::EditKeyPressed);
     setContextMenuPolicy(Qt::CustomContextMenu);
+    header()->setSortIndicatorShown(true);
+    header()->setSectionsClickable(true);
     header()->setSectionsMovable(true);
     header()->setContextMenuPolicy(Qt::CustomContextMenu);
     header()->setStretchLastSection(false);
+    setIndentation(0);
 }
 
 bool PanelTreeView::event(QEvent *e)
@@ -339,70 +344,117 @@ PanelWidget::PanelWidget(int panelIndex, QWidget *parent)
     connect(m_fsRefreshTimer, &QTimer::timeout, this, &PanelWidget::onAutoRefreshTimeout);
     connect(m_fsWatcher, &QFileSystemWatcher::directoryChanged, this, &PanelWidget::onFsDirectoryChanged);
 
-    auto *rootLayout = new QVBoxLayout(this);
-    rootLayout->setContentsMargins(2, 2, 2, 2);
-    rootLayout->setSpacing(2);
+    const bool dark = UI::AppTheme::isDarkActive();
 
-    // Header toolbar + path bar
-    m_headerBar = new QWidget(this);
+    auto *rootLayout = new QVBoxLayout(this);
+    rootLayout->setContentsMargins(0, 0, 0, 0);
+    rootLayout->setSpacing(0);
+
+    m_cardFrame = new QFrame(this);
+    m_cardFrame->setObjectName(QStringLiteral("panelCard"));
+    m_cardFrame->setProperty("activePanel", false);
+    auto *cardLayout = new QVBoxLayout(m_cardFrame);
+    cardLayout->setContentsMargins(0, 0, 0, 0);
+    cardLayout->setSpacing(0);
+
+    // Modern header bar with Up, Home, path combobox, and mode badge pill
+    m_headerBar = new QFrame(m_cardFrame);
+    m_headerBar->setObjectName(QStringLiteral("panelHeaderBar"));
+    m_headerBar->setProperty("activePanel", false);
     auto *headerLayout = new QHBoxLayout(m_headerBar);
-    headerLayout->setContentsMargins(2, 2, 2, 2);
-    headerLayout->setSpacing(4);
+    headerLayout->setContentsMargins(8, 6, 8, 6);
+    headerLayout->setSpacing(5);
 
     m_upButton = new QToolButton(m_headerBar);
-    m_upButton->setIcon(QApplication::style()->standardIcon(QStyle::SP_FileDialogToParent));
+    m_upButton->setIcon(UI::ModernIcons::navIcon(UI::NavActionIcon::Up, dark));
+    m_upButton->setIconSize(QSize(16, 16));
     m_upButton->setToolTip(tr("Up One Level (Backspace)"));
-    m_upButton->setAutoRaise(true);
+    UI::AppTheme::markMiniNavButton(m_upButton);
     headerLayout->addWidget(m_upButton);
 
+    m_homeButton = new QToolButton(m_headerBar);
+    m_homeButton->setIcon(UI::ModernIcons::navIcon(UI::NavActionIcon::Home, dark));
+    m_homeButton->setIconSize(QSize(16, 16));
+    m_homeButton->setToolTip(tr("Open Home Folder"));
+    UI::AppTheme::markMiniNavButton(m_homeButton);
+    headerLayout->addWidget(m_homeButton);
+
     m_pathCombo = new PathComboBox(m_headerBar);
+    m_pathCombo->setMinimumHeight(26);
     headerLayout->addWidget(m_pathCombo, 1);
 
-    rootLayout->addWidget(m_headerBar);
+    m_modeBadge = new QLabel(tr("Local"), m_headerBar);
+    m_modeBadge->setObjectName(QStringLiteral("panelModeBadge"));
+    m_modeBadge->setProperty("modeType", QStringLiteral("fs"));
+    m_modeBadge->setAlignment(Qt::AlignCenter);
+    headerLayout->addWidget(m_modeBadge);
+
+    cardLayout->addWidget(m_headerBar);
 
     // Views stack
-    m_viewStack = new QStackedWidget(this);
+    m_viewStack = new QStackedWidget(m_cardFrame);
     m_treeView = new PanelTreeView(m_viewStack);
+    m_treeView->setObjectName(QStringLiteral("panelTree"));
+    m_treeView->setAlternatingRowColors(true);
+    m_treeView->setIconSize(QSize(18, 18));
+
     m_listView = new PanelListView(m_viewStack);
+    m_listView->setObjectName(QStringLiteral("panelList"));
+    m_listView->setIconSize(QSize(18, 18));
 
     m_treeView->setModel(m_model);
     m_listView->setModel(m_model);
     m_listView->setSelectionModel(m_treeView->selectionModel());
+    syncTreeSortIndicator();
 
     m_viewStack->addWidget(m_treeView); // index 0 = Details
     m_viewStack->addWidget(m_listView); // index 1 = Large/Small/List
-    rootLayout->addWidget(m_viewStack, 1);
+    cardLayout->addWidget(m_viewStack, 1);
 
-    // 4-part status bar matching upstream CPanel::OnCreate sizes {220, 320, 420, -1}
-    auto *statusFrame = new QFrame(this);
-    statusFrame->setFrameShape(QFrame::StyledPanel);
-    statusFrame->setFrameShadow(QFrame::Sunken);
-    auto *statusLayout = new QHBoxLayout(statusFrame);
-    statusLayout->setContentsMargins(4, 2, 4, 2);
-    statusLayout->setSpacing(8);
+    // Sleek flat 4-part footer bar
+    m_footerBar = new QFrame(m_cardFrame);
+    m_footerBar->setObjectName(QStringLiteral("panelFooterBar"));
+    auto *statusLayout = new QHBoxLayout(m_footerBar);
+    statusLayout->setContentsMargins(8, 4, 8, 4);
+    statusLayout->setSpacing(6);
 
-    auto makeSeg = [statusFrame](int minW, Qt::Alignment align) {
-        auto *lbl = new QLabel(statusFrame);
+    auto makeSeg = [this](int minW, Qt::Alignment align) {
+        auto *lbl = new QLabel(m_footerBar);
+        lbl->setObjectName(QStringLiteral("panelFooterSeg"));
         lbl->setMinimumWidth(minW);
         lbl->setAlignment(align);
-        lbl->setFrameStyle(QFrame::Panel | QFrame::Sunken);
-        lbl->setMargin(1);
         return lbl;
     };
+    auto makeSep = [this]() {
+        auto *sep = new QFrame(m_footerBar);
+        sep->setObjectName(QStringLiteral("panelFooterSep"));
+        sep->setFrameShape(QFrame::VLine);
+        sep->setFixedHeight(12);
+        return sep;
+    };
 
-    m_statusCountLabel = makeSeg(150, Qt::AlignLeft | Qt::AlignVCenter);
-    m_statusSelSizeLabel = makeSeg(95, Qt::AlignRight | Qt::AlignVCenter);
-    m_statusItemSizeLabel = makeSeg(95, Qt::AlignRight | Qt::AlignVCenter);
-    m_statusItemDateLabel = makeSeg(120, Qt::AlignLeft | Qt::AlignVCenter);
+    m_statusCountLabel = makeSeg(105, Qt::AlignLeft | Qt::AlignVCenter);
+    m_statusSelSizeLabel = makeSeg(56, Qt::AlignRight | Qt::AlignVCenter);
+    m_statusItemSizeLabel = makeSeg(56, Qt::AlignRight | Qt::AlignVCenter);
+    m_statusItemDateLabel = makeSeg(90, Qt::AlignLeft | Qt::AlignVCenter);
 
     statusLayout->addWidget(m_statusCountLabel, 2);
+    statusLayout->addWidget(makeSep());
     statusLayout->addWidget(m_statusSelSizeLabel, 1);
+    statusLayout->addWidget(makeSep());
     statusLayout->addWidget(m_statusItemSizeLabel, 1);
+    statusLayout->addWidget(makeSep());
     statusLayout->addWidget(m_statusItemDateLabel, 2);
-    rootLayout->addWidget(statusFrame);
+    cardLayout->addWidget(m_footerBar);
+
+    rootLayout->addWidget(m_cardFrame);
 
     // Connections
     connect(m_upButton, &QToolButton::clicked, this, &PanelWidget::onUpClicked);
+    connect(m_homeButton, &QToolButton::clicked, this, [this]() {
+        bindToPath(QDir::homePath());
+        focusItemView();
+    });
     connect(m_pathCombo, &PathComboBox::popupRequested, this, &PanelWidget::onPathDropdownRequested);
     connect(m_pathCombo, &PathComboBox::pathEntered, this, &PanelWidget::onPathEntered);
     connect(m_pathCombo, &PathComboBox::editCancelled, this, [this]() {
@@ -423,6 +475,10 @@ PanelWidget::PanelWidget(int panelIndex, QWidget *parent)
         updateStatusBar();
     });
 
+    connect(m_treeView->header(), &QHeaderView::sortIndicatorChanged,
+            this, [this](int logicalIndex, Qt::SortOrder order) {
+        m_model->sort(logicalIndex, order);
+    });
     connect(m_treeView->header(), &QHeaderView::sectionResized, this, [this](int logicalIdx, int, int newSize) {
         const int visualIdx = m_treeView->header()->visualIndex(logicalIdx);
         m_model->updateColumnLayoutFromView(logicalIdx, newSize, visualIdx);
@@ -533,20 +589,36 @@ QAbstractItemView *PanelWidget::activeView() const
     return m_listView;
 }
 
+void PanelWidget::invalidateTheme()
+{
+    const bool dark = UI::AppTheme::isDarkActive();
+    if (m_upButton)
+        m_upButton->setIcon(UI::ModernIcons::navIcon(UI::NavActionIcon::Up, dark));
+    if (m_homeButton)
+        m_homeButton->setIcon(UI::ModernIcons::navIcon(UI::NavActionIcon::Home, dark));
+    if (m_model)
+        m_model->invalidateIcons();
+
+    UI::AppTheme::repolish(m_cardFrame);
+    UI::AppTheme::repolish(m_headerBar);
+    UI::AppTheme::repolish(m_modeBadge);
+    UI::AppTheme::repolish(m_footerBar);
+    UI::AppTheme::repolish(m_treeView);
+    UI::AppTheme::repolish(m_listView);
+}
+
 void PanelWidget::setPanelActiveVisual(bool active)
 {
     m_isActivePanel = active;
-    if (!m_headerBar)
-        return;
-    if (active)
+    if (m_cardFrame)
     {
-        m_headerBar->setStyleSheet(
-            QStringLiteral("QWidget { background-color: palette(highlight); color: palette(highlighted-text); border-radius: 2px; } "
-                           "QComboBox { background-color: palette(base); color: palette(text); }"));
+        m_cardFrame->setProperty("activePanel", active);
+        UI::AppTheme::repolish(m_cardFrame);
     }
-    else
+    if (m_headerBar)
     {
-        m_headerBar->setStyleSheet(QString());
+        m_headerBar->setProperty("activePanel", active);
+        UI::AppTheme::repolish(m_headerBar);
     }
 }
 
@@ -564,9 +636,8 @@ void PanelWidget::applyFmSettings(const Core::FmViewSettings &settings)
 
     m_treeView->setSelectionBehavior(
         m_fullRowSelect ? QAbstractItemView::SelectRows : QAbstractItemView::SelectItems);
-    m_treeView->setStyleSheet(
-        m_showGrid ? QStringLiteral("QTreeView::item { border-bottom: 1px solid #e0e0e0; border-right: 1px solid #e0e0e0; }")
-                   : QString());
+    m_treeView->setProperty("showGrid", m_showGrid);
+    UI::AppTheme::repolish(m_treeView);
 
     const QAbstractItemView::SelectionMode selMode =
         m_altSelectMode ? QAbstractItemView::SingleSelection : QAbstractItemView::ExtendedSelection;
@@ -588,22 +659,22 @@ void PanelWidget::setListViewMode(int mode)
             m_listView->setViewMode(QListView::IconMode);
             m_listView->setFlow(QListView::LeftToRight);
             m_listView->setIconSize(QSize(48, 48));
-            m_listView->setGridSize(QSize(96, 84));
+            m_listView->setGridSize(QSize(114, 96));
             m_listView->setWordWrap(true);
         }
         else if (m_listViewMode == 1)
         {
             m_listView->setViewMode(QListView::IconMode);
             m_listView->setFlow(QListView::LeftToRight);
-            m_listView->setIconSize(QSize(16, 16));
-            m_listView->setGridSize(QSize(140, 26));
+            m_listView->setIconSize(QSize(18, 18));
+            m_listView->setGridSize(QSize(168, 30));
             m_listView->setWordWrap(false);
         }
         else
         {
             m_listView->setViewMode(QListView::ListMode);
             m_listView->setFlow(QListView::TopToBottom);
-            m_listView->setIconSize(QSize(16, 16));
+            m_listView->setIconSize(QSize(18, 18));
             m_listView->setGridSize(QSize());
             m_listView->setWordWrap(false);
         }
@@ -1625,9 +1696,10 @@ void PanelWidget::onPathDropdownRequested()
     const QString curText = currentPath();
     m_pathCombo->clear();
 
-    const QIcon dirIcon = QApplication::style()->standardIcon(QStyle::SP_DirIcon);
-    const QIcon compIcon = QApplication::style()->standardIcon(QStyle::SP_ComputerIcon);
-    const QIcon homeIcon = QApplication::style()->standardIcon(QStyle::SP_DirHomeIcon);
+    const bool dark = UI::AppTheme::isDarkActive();
+    const QIcon dirIcon = UI::ModernIcons::navIcon(UI::NavActionIcon::Folder, dark);
+    const QIcon compIcon = UI::ModernIcons::navIcon(UI::NavActionIcon::Computer, dark);
+    const QIcon homeIcon = UI::ModernIcons::navIcon(UI::NavActionIcon::Home, dark);
 
     // Hierarchy breadcrumbs
     if (m_mode == FolderMode::FileSystem || m_mode == FolderMode::Archive)
@@ -1793,6 +1865,7 @@ void PanelWidget::onRenameRequested(int row, const QString &newName)
 
 void PanelWidget::onViewKeyAction(QKeyEvent *event)
 {
+    event->ignore();
     const int key = event->key();
     const Qt::KeyboardModifiers mods = event->modifiers();
     const bool alt = mods.testFlag(Qt::AltModifier);
@@ -2119,6 +2192,7 @@ void PanelWidget::applyColumnWidthsToTree()
 
 void PanelWidget::syncTreeSortIndicator()
 {
+    const QSignalBlocker blocker(m_treeView->header());
     const int sortCol = m_model->sortColumnIndex();
     m_treeView->header()->setSortIndicatorShown(sortCol >= 0);
     if (sortCol >= 0)
@@ -2132,9 +2206,39 @@ void PanelWidget::syncTreeSortIndicator()
 void PanelWidget::updateHeaderBar()
 {
     m_upButton->setEnabled(m_mode != FolderMode::Root);
+    if (m_homeButton)
+        m_homeButton->setEnabled(true);
+
     m_pathCombo->blockSignals(true);
     m_pathCombo->setEditText(currentPath());
     m_pathCombo->blockSignals(false);
+
+    if (m_modeBadge)
+    {
+        QString badgeText = tr("Local");
+        QString modeType = QStringLiteral("fs");
+        if (m_mode == FolderMode::Root)
+        {
+            badgeText = tr("Computer");
+        }
+        else if (m_mode == FolderMode::Archive)
+        {
+            modeType = QStringLiteral("archive");
+            QString ext;
+            if (m_archiveSession)
+                ext = QFileInfo(m_archiveSession->archivePath()).suffix().toUpper();
+            badgeText = ext.isEmpty() ? tr("Archive") : ext;
+            if (m_flatMode)
+                badgeText += tr(" · Flat");
+        }
+        else if (m_flatMode)
+        {
+            badgeText = tr("Local · Flat");
+        }
+        m_modeBadge->setText(badgeText);
+        m_modeBadge->setProperty("modeType", modeType);
+        UI::AppTheme::repolish(m_modeBadge);
+    }
 }
 
 void PanelWidget::updateFsWatcher()

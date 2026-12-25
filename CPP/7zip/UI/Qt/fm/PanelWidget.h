@@ -14,6 +14,7 @@
 #include <memory>
 
 class QFileSystemWatcher;
+class QFrame;
 class QLabel;
 class QStackedWidget;
 class QTimer;
@@ -130,6 +131,7 @@ public:
     bool isArchiveFolder() const { return m_mode == FolderMode::Archive; }
     bool isReadOnly() const;
     bool canUpdateArchive() const;
+    void invalidateTheme();
 
     QString currentPath() const;
     QString currentFsPath() const;
@@ -276,11 +278,16 @@ private:
     int m_altAnchorRow = 0;
 
     PanelModel *m_model = nullptr;
+    QFrame *m_cardFrame = nullptr;
+    QFrame *m_headerBar = nullptr;
     QToolButton *m_upButton = nullptr;
+    QToolButton *m_homeButton = nullptr;
     PathComboBox *m_pathCombo = nullptr;
+    QLabel *m_modeBadge = nullptr;
     QStackedWidget *m_viewStack = nullptr;
     PanelTreeView *m_treeView = nullptr;
     PanelListView *m_listView = nullptr;
+    QFrame *m_footerBar = nullptr;
 
     QLabel *m_statusCountLabel = nullptr;
     QLabel *m_statusSelSizeLabel = nullptr;
@@ -289,7 +296,6 @@ private:
 
     QFileSystemWatcher *m_fsWatcher = nullptr;
     QTimer *m_fsRefreshTimer = nullptr;
-    QWidget *m_headerBar = nullptr;
 };
 
 } // namespace FM

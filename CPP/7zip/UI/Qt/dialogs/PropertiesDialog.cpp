@@ -1,13 +1,17 @@
 #include "PropertiesDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
 #include "EditDialog.h"
 
 #include "common/FormatHelpers.h"
 #include "common/PropertyNames.h"
 
+#include <QBrush>
+#include <QColor>
 #include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QPushButton>
+#include <QSet>
 #include <QShortcut>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -20,16 +24,19 @@ PropertiesDialog::PropertiesDialog(QWidget *parent)
 {
     setWindowTitle(tr("Properties"));
     setModal(true);
-    resize(720, 460);
+    resize(740, 480);
     setMinimumSize(680, 400);
     applySevenZipIcon(this);
 
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setSpacing(10);
 
     m_tree = new QTreeWidget(this);
     m_tree->setColumnCount(2);
     m_tree->setHeaderLabels({tr("Property"), tr("Value")});
     m_tree->setRootIsDecorated(false);
+    m_tree->setIndentation(0);
     m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_tree->setAllColumnsShowFocus(true);
     m_tree->setAlternatingRowColors(true);
@@ -38,6 +45,7 @@ PropertiesDialog::PropertiesDialog(QWidget *parent)
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     QPushButton *copyAllBtn = buttons->addButton(tr("Copy"), QDialogButtonBox::ActionRole);
+    AppTheme::markPrimaryButton(buttons->button(QDialogButtonBox::Close));
     connect(copyAllBtn, &QPushButton::clicked, this, [this]() {
         copyTreeRowsToClipboard(m_tree, true);
     });
@@ -70,6 +78,10 @@ void PropertiesDialog::addProperty(const QString &name, const QString &value)
 {
     auto *item = new QTreeWidgetItem(m_tree);
     item->setText(0, name);
+    QFont keyFont = item->font(0);
+    keyFont.setWeight(QFont::DemiBold);
+    item->setFont(0, keyFont);
+
     QString display = value;
     if (display.size() > 1024)
         display = display.left(1024) + QStringLiteral(" ...");
@@ -78,15 +90,23 @@ void PropertiesDialog::addProperty(const QString &name, const QString &value)
     item->setText(1, display);
     item->setData(1, Qt::UserRole, value);
     m_tree->resizeColumnToContents(0);
-    if (m_tree->columnWidth(0) < 160)
-        m_tree->setColumnWidth(0, 160);
+    if (m_tree->columnWidth(0) < 165)
+        m_tree->setColumnWidth(0, 165);
 }
 
 void PropertiesDialog::addSeparator()
 {
     if (m_tree->topLevelItemCount() == 0)
         return;
-    addProperty(QStringLiteral("----------------------------------------"), QString());
+    auto *sep = new QTreeWidgetItem(m_tree);
+    sep->setFlags(Qt::NoItemFlags);
+    sep->setFirstColumnSpanned(true);
+    sep->setSizeHint(0, QSize(0, 8));
+    const QColor tint = AppTheme::isDarkActive()
+                            ? QColor(QStringLiteral("#2A303B"))
+                            : QColor(QStringLiteral("#E2E8F0"));
+    sep->setBackground(0, QBrush(tint));
+    sep->setBackground(1, QBrush(tint));
 }
 
 void PropertiesDialog::setProperties(const QList<Core::ArchiveProperty> &properties)
@@ -119,52 +139,71 @@ void PropertiesDialog::setArchiveInfo(const Core::ArchiveInfo &info,
     addArchiveInfoSection(info);
 }
 
+void PropertiesDialog::appendArchiveInfo(const Core::ArchiveInfo &info)
+{
+    addArchiveInfoSection(info);
+}
+
 void PropertiesDialog::setArchiveItem(const Core::ArchiveItem &item,
                                       const QList<Core::ArchiveProperty> &extraProperties,
                                       const Core::ArchiveInfo *archiveInfo)
 {
     clear();
-    addProperty(tr("Path"), item.path.isEmpty() ? item.name : item.path);
-    addProperty(tr("Folder"), item.isDir ? QStringLiteral("+") : QStringLiteral("-"));
+    QSet<QString> seenKeys;
+    auto addUnique = [&](const QString &name, const QString &value) {
+        seenKeys.insert(name.toLower());
+        addProperty(name, value);
+    };
+
+    addUnique(tr("Path"), item.path.isEmpty() ? item.name : item.path);
+    addUnique(tr("Folder"), item.isDir ? QStringLiteral("+") : QStringLiteral("-"));
     if (item.sizeDefined)
-        addProperty(tr("Size"), formatDetailedBytes(item.size));
+        addUnique(tr("Size"), formatDetailedBytes(item.size));
     if (item.packedSizeDefined)
-        addProperty(tr("Packed Size"), formatDetailedBytes(item.packedSize));
+        addUnique(tr("Packed Size"), formatDetailedBytes(item.packedSize));
     if (item.mTimeDefined && item.mTime.isValid())
-        addProperty(tr("Modified"), Z7Qt::formatDateTime(item.mTime));
+        addUnique(tr("Modified"), Z7Qt::formatDateTime(item.mTime));
     if (item.cTimeDefined && item.cTime.isValid())
-        addProperty(tr("Created"), Z7Qt::formatDateTime(item.cTime));
+        addUnique(tr("Created"), Z7Qt::formatDateTime(item.cTime));
     if (item.aTimeDefined && item.aTime.isValid())
-        addProperty(tr("Accessed"), Z7Qt::formatDateTime(item.aTime));
+        addUnique(tr("Accessed"), Z7Qt::formatDateTime(item.aTime));
     if (item.attributesDefined)
-        addProperty(tr("Attributes"), Z7Qt::formatAttributes(item.attributes));
+        addUnique(tr("Attributes"), Z7Qt::formatAttributes(item.attributes));
     if (item.posixAttributesDefined)
-        addProperty(tr("Mode"), Z7Qt::formatPosixMode(item.posixAttributes));
+        addUnique(tr("Mode"), Z7Qt::formatPosixMode(item.posixAttributes));
     if (item.isEncrypted)
-        addProperty(tr("Encrypted"), QStringLiteral("+"));
+        addUnique(tr("Encrypted"), QStringLiteral("+"));
     if (!item.method.isEmpty())
-        addProperty(tr("Method"), item.method);
+        addUnique(tr("Method"), item.method);
     if (item.crcDefined)
-        addProperty(tr("CRC"), Z7Qt::formatCrc32(item.crc));
+        addUnique(tr("CRC"), Z7Qt::formatCrc32(item.crc));
     if (!item.hostOS.isEmpty())
-        addProperty(tr("Host OS"), item.hostOS);
+        addUnique(tr("Host OS"), item.hostOS);
     if (!item.user.isEmpty())
-        addProperty(tr("User"), item.user);
+        addUnique(tr("User"), item.user);
     if (!item.group.isEmpty())
-        addProperty(tr("Group"), item.group);
+        addUnique(tr("Group"), item.group);
     if (!item.symLinkTarget.isEmpty())
-        addProperty(tr("Symbolic Link"), item.symLinkTarget);
+        addUnique(tr("Symbolic Link"), item.symLinkTarget);
     if (!item.hardLinkTarget.isEmpty())
-        addProperty(tr("Hard Link"), item.hardLinkTarget);
+        addUnique(tr("Hard Link"), item.hardLinkTarget);
     if (!item.comment.isEmpty())
-        addProperty(tr("Comment"), item.comment);
+        addUnique(tr("Comment"), item.comment);
 
     if (!extraProperties.isEmpty())
     {
-        addSeparator();
+        bool addedHeader = false;
         for (const Core::ArchiveProperty &p : extraProperties)
         {
             const QString key = p.name.isEmpty() ? Z7Qt::propertyName(p.propId) : p.name;
+            if (key.isEmpty() || seenKeys.contains(key.toLower()))
+                continue;
+            if (!addedHeader)
+            {
+                addSeparator();
+                addedHeader = true;
+            }
+            seenKeys.insert(key.toLower());
             addProperty(key, p.value);
         }
     }
@@ -177,38 +216,55 @@ void PropertiesDialog::setArchiveItem(const Core::ArchiveItem &item,
 
 void PropertiesDialog::addArchiveInfoSection(const Core::ArchiveInfo &info)
 {
+    QSet<QString> seenKeys;
+    auto addUnique = [&](const QString &name, const QString &value) {
+        seenKeys.insert(name.toLower());
+        addProperty(name, value);
+    };
+
     if (!info.filePath.isEmpty())
-        addProperty(tr("Path"), info.filePath);
+        addUnique(tr("Path"), info.filePath);
     if (!info.formatName.isEmpty())
-        addProperty(tr("Type"), info.formatName);
+        addUnique(tr("Type"), info.formatName);
     if (info.physicalSize > 0)
-        addProperty(tr("Physical Size"), Z7Qt::formatSize(info.physicalSize));
+        addUnique(tr("Physical Size"), Z7Qt::formatSize(info.physicalSize));
     if (info.headersSize > 0)
-        addProperty(tr("Headers Size"), Z7Qt::formatSize(info.headersSize));
+        addUnique(tr("Headers Size"), Z7Qt::formatSize(info.headersSize));
     if (info.offset > 0)
-        addProperty(tr("Offset"), Z7Qt::formatSize(info.offset));
+        addUnique(tr("Offset"), Z7Qt::formatSize(info.offset));
     if (!info.method.isEmpty())
-        addProperty(tr("Method"), info.method);
-    addProperty(tr("Solid"), info.isSolid ? QStringLiteral("+") : QStringLiteral("-"));
+        addUnique(tr("Method"), info.method);
+    addUnique(tr("Solid"), info.isSolid ? QStringLiteral("+") : QStringLiteral("-"));
     if (info.numVolumes > 1)
-        addProperty(tr("Volumes"), QString::number(info.numVolumes));
+        addUnique(tr("Volumes"), QString::number(info.numVolumes));
     if (!info.warningMessage.isEmpty())
-        addProperty(tr("Warning"), info.warningMessage);
+        addUnique(tr("Warning"), info.warningMessage);
     if (!info.errorMessage.isEmpty())
-        addProperty(tr("Error"), info.errorMessage);
+        addUnique(tr("Error"), info.errorMessage);
 
     for (const Core::ArchiveProperty &p : info.properties)
     {
         const QString key = p.name.isEmpty() ? Z7Qt::propertyName(p.propId) : p.name;
+        if (key.isEmpty() || seenKeys.contains(key.toLower()))
+            continue;
+        seenKeys.insert(key.toLower());
         addProperty(key, p.value);
     }
-    for (const auto &lvlProps : info.levelProperties)
+
+    if (info.levelProperties.size() > 1)
     {
-        addSeparator();
-        for (const Core::ArchiveProperty &p : lvlProps)
+        for (int lvl = 0; lvl + 1 < info.levelProperties.size(); ++lvl)
         {
-            const QString key = p.name.isEmpty() ? Z7Qt::propertyName(p.propId) : p.name;
-            addProperty(key, p.value);
+            const auto &lvlProps = info.levelProperties.at(lvl);
+            if (lvlProps.isEmpty())
+                continue;
+            addSeparator();
+            for (const Core::ArchiveProperty &p : lvlProps)
+            {
+                const QString key = p.name.isEmpty() ? Z7Qt::propertyName(p.propId) : p.name;
+                if (!key.isEmpty())
+                    addProperty(key, p.value);
+            }
         }
     }
 }
@@ -278,12 +334,12 @@ void PropertiesDialog::setMultiSelectionSummary(int selectedCount,
 
 void PropertiesDialog::onItemActivated(QTreeWidgetItem *item, int /*column*/)
 {
-    if (!item)
+    if (!item || !(item->flags() & Qt::ItemIsSelectable))
         return;
     const QString fullVal = item->data(1, Qt::UserRole).isValid()
                                 ? item->data(1, Qt::UserRole).toString()
                                 : item->text(1);
-    if (item->text(0).startsWith(QStringLiteral("---")) && fullVal.isEmpty())
+    if (item->text(0).isEmpty() && fullVal.isEmpty())
         return;
     EditDialog dlg(this);
     dlg.setTitle(item->text(0));

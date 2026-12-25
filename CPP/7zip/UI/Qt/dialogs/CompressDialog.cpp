@@ -1,4 +1,5 @@
 #include "CompressDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
 
 #include "common/FormatHelpers.h"
@@ -302,7 +303,7 @@ public:
         auto *timeGroup = new QGroupBox(tr("Time"), this);
         auto *timeGrid = new QGridLayout(timeGroup);
 
-        m_precSetCheck = new QCheckBox(tr(":"), timeGroup);
+        m_precSetCheck = new QCheckBox(tr("Set"), timeGroup);
         auto *precLabel = new QLabel(tr("Timestamp precision:"), timeGroup);
         m_precCombo = new QComboBox(timeGroup);
         m_precCombo->addItem(tr("100 ns : Windows"), 0);
@@ -328,24 +329,24 @@ public:
         timeGrid->addWidget(precLabel, 0, 1);
         timeGrid->addWidget(m_precCombo, 0, 2);
 
-        m_mtimeSetCheck = new QCheckBox(tr(":"), timeGroup);
+        m_mtimeSetCheck = new QCheckBox(tr("Set"), timeGroup);
         m_mtimeCheck = new QCheckBox(tr("Store modification time"), timeGroup);
         m_mtimeSetCheck->setChecked(true);
         m_mtimeCheck->setChecked(fs.saveMTime);
 
-        m_ctimeSetCheck = new QCheckBox(tr(":"), timeGroup);
+        m_ctimeSetCheck = new QCheckBox(tr("Set"), timeGroup);
         m_ctimeCheck = new QCheckBox(tr("Store creation time"), timeGroup);
         m_ctimeSetCheck->setChecked(fs.saveCTime);
         m_ctimeCheck->setChecked(fs.saveCTime);
         m_ctimeCheck->setEnabled(m_ctimeSetCheck->isChecked());
 
-        m_atimeSetCheck = new QCheckBox(tr(":"), timeGroup);
+        m_atimeSetCheck = new QCheckBox(tr("Set"), timeGroup);
         m_atimeCheck = new QCheckBox(tr("Store last access time"), timeGroup);
         m_atimeSetCheck->setChecked(fs.saveATime);
         m_atimeCheck->setChecked(fs.saveATime);
         m_atimeCheck->setEnabled(m_atimeSetCheck->isChecked());
 
-        m_ztimeSetCheck = new QCheckBox(tr(":"), timeGroup);
+        m_ztimeSetCheck = new QCheckBox(tr("Set"), timeGroup);
         m_ztimeCheck = new QCheckBox(tr("Set archive time to latest file time"), timeGroup);
         m_ztimeSetCheck->setChecked(fs.setArcMTime);
         m_ztimeCheck->setChecked(fs.setArcMTime);
@@ -369,6 +370,7 @@ public:
         auto *buttons = new QDialogButtonBox(
             QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Help,
             this);
+        AppTheme::markPrimaryButton(buttons->button(QDialogButtonBox::Ok));
         connect(buttons, &QDialogButtonBox::accepted, this, &CompressOptionsDialog::onAccepted);
         connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
         connect(buttons->button(QDialogButtonBox::Help), &QPushButton::clicked, this, [this]() {
@@ -433,7 +435,7 @@ CompressDialog::CompressDialog(QWidget *parent)
 {
     setWindowTitle(tr("Add to Archive"));
     setModal(true);
-    setMinimumWidth(740);
+    setMinimumWidth(840);
     applySevenZipIcon(this);
 
     m_ramSize = Core::BenchmarkService::totalRamBytes();
@@ -444,14 +446,17 @@ CompressDialog::CompressDialog(QWidget *parent)
     m_ramUsageAuto = (m_ramSizeReduced * 80) / 100;
 
     auto *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(14, 14, 14, 14);
     mainLayout->setSpacing(10);
 
-    // Archive path header
+    // Archive path header (m_archiveCombo remains first QComboBox in dialog)
     m_dirPrefixLabel = new QLabel(this);
+    m_dirPrefixLabel->setProperty("muted", true);
     m_dirPrefixLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
     mainLayout->addWidget(m_dirPrefixLabel);
 
     auto *arcRow = new QHBoxLayout();
+    arcRow->setSpacing(8);
     auto *arcLabel = new QLabel(tr("&Archive:"), this);
     m_archiveCombo = new QComboBox(this);
     m_archiveCombo->setEditable(true);
@@ -466,26 +471,29 @@ CompressDialog::CompressDialog(QWidget *parent)
 
     // Two main columns
     auto *colsLayout = new QHBoxLayout();
-    colsLayout->setSpacing(20);
+    colsLayout->setSpacing(14);
 
-    // Left column: compression parameters
+    // Left column: Compression card + Splitting & Parameters card
     auto *leftLayout = new QVBoxLayout();
-    leftLayout->setSpacing(8);
+    leftLayout->setSpacing(10);
 
-    auto *leftGrid = new QGridLayout();
+    auto *compGroup = new QGroupBox(tr("Compression"), this);
+    auto *leftGrid = new QGridLayout(compGroup);
+    leftGrid->setContentsMargins(10, 8, 10, 10);
     leftGrid->setHorizontalSpacing(10);
     leftGrid->setVerticalSpacing(6);
-    leftGrid->setColumnStretch(0, 1);
+    leftGrid->setColumnStretch(0, 0);
     leftGrid->setColumnStretch(1, 1);
 
     auto addRow = [&](int row, const QString &labelText, QWidget *widget, QWidget *extra = nullptr) {
-        auto *lbl = new QLabel(labelText, this);
+        auto *lbl = new QLabel(labelText, compGroup);
         lbl->setBuddy(widget);
         leftGrid->addWidget(lbl, row, 0);
         if (extra)
         {
             auto *h = new QHBoxLayout();
             h->setContentsMargins(0, 0, 0, 0);
+            h->setSpacing(8);
             h->addWidget(widget, 1);
             h->addWidget(extra);
             leftGrid->addLayout(h, row, 1);
@@ -496,15 +504,16 @@ CompressDialog::CompressDialog(QWidget *parent)
         }
     };
 
-    m_formatCombo = new QComboBox(this);
-    m_levelCombo = new QComboBox(this);
-    m_methodCombo = new QComboBox(this);
-    m_dictCombo = new QComboBox(this);
-    m_orderCombo = new QComboBox(this);
-    m_solidCombo = new QComboBox(this);
-    m_threadsCombo = new QComboBox(this);
-    m_hwThreadsLabel = new QLabel(this);
-    m_memUseCombo = new QComboBox(this);
+    m_formatCombo = new QComboBox(compGroup);
+    m_levelCombo = new QComboBox(compGroup);
+    m_methodCombo = new QComboBox(compGroup);
+    m_dictCombo = new QComboBox(compGroup);
+    m_orderCombo = new QComboBox(compGroup);
+    m_solidCombo = new QComboBox(compGroup);
+    m_threadsCombo = new QComboBox(compGroup);
+    m_hwThreadsLabel = new QLabel(compGroup);
+    m_hwThreadsLabel->setProperty("muted", true);
+    m_memUseCombo = new QComboBox(compGroup);
 
     addRow(0, tr("Archive &format:"), m_formatCombo);
     addRow(1, tr("Compression &level:"), m_levelCombo);
@@ -514,60 +523,77 @@ CompressDialog::CompressDialog(QWidget *parent)
     addRow(5, tr("&Solid Block size:"), m_solidCombo);
     addRow(6, tr("Number of CPU &threads:"), m_threadsCombo, m_hwThreadsLabel);
 
-    auto *compMemTitle = new QLabel(tr("Memory usage for Compressing:"), this);
-    m_compMemLabel = new QLabel(this);
+    auto *compMemTitle = new QLabel(tr("Memory usage for Compressing:"), compGroup);
+    m_compMemLabel = new QLabel(compGroup);
+    m_compMemLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_compMemLabel->setProperty("muted", true);
     leftGrid->addWidget(compMemTitle, 7, 0);
     leftGrid->addWidget(m_memUseCombo, 7, 1);
     leftGrid->addWidget(m_compMemLabel, 8, 0, 1, 2);
 
-    auto *decompMemTitle = new QLabel(tr("Memory usage for Decompressing:"), this);
-    m_decompMemLabel = new QLabel(this);
+    auto *decompMemTitle = new QLabel(tr("Memory usage for Decompressing:"), compGroup);
+    m_decompMemLabel = new QLabel(compGroup);
     m_decompMemLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_decompMemLabel->setProperty("muted", true);
     leftGrid->addWidget(decompMemTitle, 9, 0);
     leftGrid->addWidget(m_decompMemLabel, 9, 1);
 
-    leftLayout->addLayout(leftGrid);
+    leftLayout->addWidget(compGroup);
 
-    auto *volLabel = new QLabel(tr("Split to &volumes, bytes:"), this);
-    m_volumeCombo = new QComboBox(this);
+    auto *splitGroup = new QGroupBox(tr("Splitting && Parameters"), this);
+    auto *splitLayout = new QVBoxLayout(splitGroup);
+    splitLayout->setContentsMargins(10, 8, 10, 10);
+    splitLayout->setSpacing(6);
+
+    auto *volLabel = new QLabel(tr("Split to &volumes, bytes:"), splitGroup);
+    m_volumeCombo = new QComboBox(splitGroup);
     m_volumeCombo->setEditable(true);
     m_volumeCombo->setInsertPolicy(QComboBox::NoInsert);
     volLabel->setBuddy(m_volumeCombo);
     m_volumeCombo->addItem(QString());
     m_volumeCombo->addItems(Core::FileSystemService::presetVolumeSizeStrings());
     m_volumeCombo->setCurrentIndex(0);
-    leftLayout->addWidget(volLabel);
-    leftLayout->addWidget(m_volumeCombo);
+    splitLayout->addWidget(volLabel);
+    splitLayout->addWidget(m_volumeCombo);
 
-    auto *paramsLabel = new QLabel(tr("Parameters:"), this);
-    m_paramsEdit = new QLineEdit(this);
+    auto *paramsLabel = new QLabel(tr("Parameters:"), splitGroup);
+    m_paramsEdit = new QLineEdit(splitGroup);
     paramsLabel->setBuddy(m_paramsEdit);
-    leftLayout->addWidget(paramsLabel);
-    leftLayout->addWidget(m_paramsEdit);
+    splitLayout->addWidget(paramsLabel);
+    splitLayout->addWidget(m_paramsEdit);
 
     auto *optBtnRow = new QHBoxLayout();
-    m_optionsBtn = new QPushButton(tr("Options..."), this);
-    m_optionsSummaryLabel = new QLabel(this);
+    m_optionsBtn = new QPushButton(tr("Options..."), splitGroup);
+    m_optionsSummaryLabel = new QLabel(splitGroup);
+    m_optionsSummaryLabel->setProperty("muted", true);
     m_optionsSummaryLabel->setWordWrap(true);
     optBtnRow->addWidget(m_optionsBtn);
     optBtnRow->addWidget(m_optionsSummaryLabel, 1);
-    leftLayout->addLayout(optBtnRow);
+    splitLayout->addLayout(optBtnRow);
 
-    // Right column: update mode, path mode, Options, Encryption
+    leftLayout->addWidget(splitGroup);
+    leftLayout->addStretch(1);
+
+    // Right column: Archive Modes, Options, Encryption cards
     auto *rightLayout = new QVBoxLayout();
     rightLayout->setSpacing(10);
 
-    auto *modesGrid = new QGridLayout();
-    auto *updLabel = new QLabel(tr("&Update mode:"), this);
-    m_updateModeCombo = new QComboBox(this);
+    auto *modesGroup = new QGroupBox(tr("Archive Modes"), this);
+    auto *modesGrid = new QGridLayout(modesGroup);
+    modesGrid->setContentsMargins(10, 8, 10, 10);
+    modesGrid->setHorizontalSpacing(10);
+    modesGrid->setVerticalSpacing(6);
+
+    auto *updLabel = new QLabel(tr("&Update mode:"), modesGroup);
+    m_updateModeCombo = new QComboBox(modesGroup);
     m_updateModeCombo->addItem(tr("Add and replace files"), static_cast<int>(Core::UpdateMode::Add));
     m_updateModeCombo->addItem(tr("Update and add files"), static_cast<int>(Core::UpdateMode::Update));
     m_updateModeCombo->addItem(tr("Freshen existing files"), static_cast<int>(Core::UpdateMode::Fresh));
     m_updateModeCombo->addItem(tr("Synchronize files"), static_cast<int>(Core::UpdateMode::Sync));
     updLabel->setBuddy(m_updateModeCombo);
 
-    auto *pathLabel = new QLabel(tr("Path mode:"), this);
-    m_pathModeCombo = new QComboBox(this);
+    auto *pathLabel = new QLabel(tr("Path mode:"), modesGroup);
+    m_pathModeCombo = new QComboBox(modesGroup);
     m_pathModeCombo->addItem(tr("Relative pathnames"), static_cast<int>(Core::CompressPathMode::Relative));
     m_pathModeCombo->addItem(tr("Full pathnames"), static_cast<int>(Core::CompressPathMode::Full));
     m_pathModeCombo->addItem(tr("Absolute pathnames"), static_cast<int>(Core::CompressPathMode::Absolute));
@@ -578,10 +604,11 @@ CompressDialog::CompressDialog(QWidget *parent)
     modesGrid->addWidget(pathLabel, 1, 0);
     modesGrid->addWidget(m_pathModeCombo, 1, 1);
     modesGrid->setColumnStretch(1, 1);
-    rightLayout->addLayout(modesGrid);
+    rightLayout->addWidget(modesGroup);
 
     auto *optsGroup = new QGroupBox(tr("Options"), this);
     auto *optsLayout = new QVBoxLayout(optsGroup);
+    optsLayout->setContentsMargins(10, 8, 10, 10);
     m_sfxCheck = new QCheckBox(tr("Create SF&X archive"), optsGroup);
     m_sharedCheck = new QCheckBox(tr("Compress shared files"), optsGroup);
     m_deleteAfterCheck = new QCheckBox(tr("Delete files after compression"), optsGroup);
@@ -592,9 +619,11 @@ CompressDialog::CompressDialog(QWidget *parent)
 
     m_encryptGroup = new QGroupBox(tr("Encryption"), this);
     auto *encLayout = new QVBoxLayout(m_encryptGroup);
+    encLayout->setContentsMargins(10, 8, 10, 10);
     auto *pwd1Label = new QLabel(tr("Enter &password:"), m_encryptGroup);
     m_password1Edit = new QLineEdit(m_encryptGroup);
     m_password1Edit->setEchoMode(QLineEdit::Password);
+    m_password1Edit->setPlaceholderText(tr("Leave empty for unencrypted"));
     pwd1Label->setBuddy(m_password1Edit);
 
     m_password2Label = new QLabel(tr("Reenter password:"), m_encryptGroup);
@@ -630,6 +659,7 @@ CompressDialog::CompressDialog(QWidget *parent)
     auto *buttons = new QDialogButtonBox(
         QDialogButtonBox::Ok | QDialogButtonBox::Cancel | QDialogButtonBox::Help,
         this);
+    AppTheme::markPrimaryButton(buttons->button(QDialogButtonBox::Ok));
     connect(buttons, &QDialogButtonBox::accepted, this, &CompressDialog::onAccepted);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     connect(buttons->button(QDialogButtonBox::Help), &QPushButton::clicked, this, &CompressDialog::onHelp);

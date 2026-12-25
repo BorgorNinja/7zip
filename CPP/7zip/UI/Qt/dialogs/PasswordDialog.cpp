@@ -1,10 +1,14 @@
 #include "PasswordDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
+#include "ModernIcons.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
+#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 namespace SevenZip {
@@ -15,18 +19,31 @@ PasswordDialog::PasswordDialog(QWidget *parent)
 {
     setWindowTitle(tr("Enter password"));
     setModal(true);
-    setMinimumWidth(360);
+    setMinimumWidth(400);
     applySevenZipIcon(this);
 
     auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(16, 16, 16, 16);
     layout->setSpacing(10);
+
+    auto *headerRow = new QHBoxLayout();
+    headerRow->setSpacing(10);
+
+    auto *lockIcon = new QLabel(this);
+    lockIcon->setPixmap(ModernIcons::navIcon(NavActionIcon::Lock, AppTheme::isDarkActive()).pixmap(22, 22));
+    lockIcon->setFixedSize(24, 24);
+    lockIcon->setAlignment(Qt::AlignCenter);
+    headerRow->addWidget(lockIcon, 0, Qt::AlignVCenter);
 
     m_promptLabel = new QLabel(tr("&Enter password:"), this);
     m_promptLabel->setWordWrap(true);
-    layout->addWidget(m_promptLabel);
+    headerRow->addWidget(m_promptLabel, 1);
+    layout->addLayout(headerRow);
 
     m_passwordEdit = new QLineEdit(this);
     m_passwordEdit->setEchoMode(QLineEdit::Password);
+    m_passwordEdit->setPlaceholderText(tr("Password"));
+    m_passwordEdit->setMinimumHeight(28);
     m_promptLabel->setBuddy(m_passwordEdit);
     layout->addWidget(m_passwordEdit);
 
@@ -34,6 +51,7 @@ PasswordDialog::PasswordDialog(QWidget *parent)
     layout->addWidget(m_showCheck);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    AppTheme::markPrimaryButton(buttons->button(QDialogButtonBox::Ok));
     connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);

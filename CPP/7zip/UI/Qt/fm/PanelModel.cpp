@@ -2,6 +2,8 @@
 
 #include "PropID.h"
 #include "PropertyNames.h"
+#include "dialogs/AppTheme.h"
+#include "dialogs/ModernIcons.h"
 
 #include <QApplication>
 #include <QBrush>
@@ -98,9 +100,6 @@ bool defaultArchiveColumnVisible(quint32 propId, bool flatMode)
     case kpidPackSize:
     case kpidMTime:
     case kpidAttrib:
-    case kpidCRC:
-    case kpidMethod:
-    case kpidEncrypted:
         return true;
     case kpidPrefix:
         return flatMode;
@@ -119,8 +118,10 @@ bool defaultColumnVisibleForMode(FolderMode mode, quint32 propId, bool flatMode)
     {
         if (propId == kpidPrefix)
             return flatMode;
-        if (propId == kpidPosixAttrib || propId == kpidUser || propId == kpidGroup)
+        if (propId == kpidPosixAttrib)
             return true;
+        if (propId == kpidUser || propId == kpidGroup || propId == kpidCTime)
+            return false;
         return Z7Qt::defaultFsColumnVisible(propId);
     }
     return defaultArchiveColumnVisible(propId, flatMode);
@@ -180,11 +181,13 @@ QVariant PanelModel::data(const QModelIndex &index, int role) const
         return {};
     case Qt::ForegroundRole:
         if (row.isDeleted)
-            return QBrush(Qt::red);
+            return QBrush(UI::AppTheme::isDarkActive() ? QColor(QStringLiteral("#F87171"))
+                                                       : QColor(QStringLiteral("#DC2626")));
         return {};
     case Qt::BackgroundRole:
         if (m_alternativeSelection && row.altSelected && !row.isParentDotDot)
-            return QBrush(QColor(255, 192, 192));
+            return QBrush(UI::AppTheme::isDarkActive() ? QColor(QStringLiteral("#4C1D24"))
+                                                       : QColor(QStringLiteral("#FEE2E2")));
         return {};
     case Qt::ToolTipRole:
         if (row.isParentDotDot)
@@ -916,10 +919,16 @@ void PanelModel::setupColumnsForMode(const QString &viewTypeId, const QList<quin
         def.title = Z7Qt::propertyName(pid);
         def.visible = defaultColumnVisibleForMode(m_mode, pid, m_flatMode);
         def.width = Z7Qt::defaultColumnWidth(pid);
-        if (Z7Qt::isTimeProperty(pid) && def.width < 140)
-            def.width = 140;
-        else if ((pid == kpidAttrib || pid == kpidPosixAttrib) && def.width < 115)
-            def.width = 115;
+        if (pid == kpidName)
+            def.width = (m_mode == FolderMode::Archive) ? 162 : 205;
+        else if (pid == kpidSize)
+            def.width = (m_mode == FolderMode::Archive) ? 76 : 88;
+        else if (pid == kpidPackSize)
+            def.width = 104;
+        else if (Z7Qt::isTimeProperty(pid))
+            def.width = 134;
+        else if (pid == kpidPosixAttrib || pid == kpidAttrib)
+            def.width = 92;
         def.order = order++;
         def.alignment = alignmentForProp(pid);
         m_allColumns.append(def);
@@ -1180,89 +1189,74 @@ QString PanelModel::formatCellText(const PanelRow &row, quint32 propId) const
     }
 }
 
+void PanelModel::invalidateIcons()
+{
+    m_iconCache.clear();
+    if (!m_rows.isEmpty())
+    {
+        emit dataChanged(index(0, 0),
+                         index(m_rows.size() - 1, 0),
+                         {Qt::DecorationRole, Qt::ForegroundRole, Qt::BackgroundRole});
+    }
+}
+
 QIcon PanelModel::iconForRow(const PanelRow &row) const
 {
+    const bool dark = UI::AppTheme::isDarkActive();
+    const QString themeTag = dark ? QStringLiteral("d:") : QStringLiteral("l:");
+
     if (row.isParentDotDot)
     {
-        static const QString key = QStringLiteral("__dotdot__");
+        const QString key = themeTag + QStringLiteral("__dotdot__");
         auto it = m_iconCache.constFind(key);
         if (it != m_iconCache.constEnd())
             return it.value();
-        QIcon ic = QApplication::style()->standardIcon(QStyle::SP_FileDialogToParent);
+        QIcon ic = UI::ModernIcons::navIcon(UI::NavActionIcon::Up, dark);
         m_iconCache.insert(key, ic);
         return ic;
     }
 
     if (m_mode == FolderMode::Root)
     {
-        const QString key = row.driveIsRoot ? QStringLiteral("__drive_root__")
-                          : (row.driveIsRemovable ? QStringLiteral("__drive_rem__")
-                                                  : QStringLiteral("__drive_hd__"));
-        auto it = m_iconCache.constFind(key);
-        if (it != m_iconCache.constEnd())
-            return it.value();
-        QStyle::StandardPixmap sp = QStyle::SP_DriveHDIcon;
+        UI::NavActionIcon nav = UI::NavActionIcon::DriveDisk;
+        QString keySuffix = QStringLiteral("__drive_hd__");
         if (row.driveIsRoot)
-            sp = QStyle::SP_ComputerIcon;
+        {
+            nav = UI::NavActionIcon::DriveRoot;
+            keySuffix = QStringLiteral("__drive_root__");
+        }
         else if (row.fullPath == QDir::homePath())
-            sp = QStyle::SP_DirHomeIcon;
-        QIcon ic = QApplication::style()->standardIcon(sp);
-        m_iconCache.insert(key, ic);
-        return ic;
-    }
+        {
+            nav = UI::NavActionIcon::Home;
+            keySuffix = QStringLiteral("__drive_home__");
+        }
+        else if (row.driveIsRemovable)
+        {
+            nav = UI::NavActionIcon::DriveRemovable;
+            keySuffix = QStringLiteral("__drive_rem__");
+        }
 
-    if (row.isDir)
-    {
-        const QString key = QStringLiteral("__dir__");
+        const QString key = themeTag + keySuffix;
         auto it = m_iconCache.constFind(key);
         if (it != m_iconCache.constEnd())
             return it.value();
-        QIcon ic = m_iconProvider.icon(QFileIconProvider::Folder);
-        if (ic.isNull())
-            ic = QApplication::style()->standardIcon(QStyle::SP_DirIcon);
-        m_iconCache.insert(key, ic);
-        return ic;
-    }
-
-    if (m_showRealFileIcons && m_mode == FolderMode::FileSystem)
-    {
-        const QString ext = row.extension.toLower();
-        const QString key = ext.isEmpty() ? QStringLiteral("__file_noext__")
-                                          : QStringLiteral("ext:%1").arg(ext);
-        auto it = m_iconCache.constFind(key);
-        if (it != m_iconCache.constEnd())
-            return it.value();
-
-        QIcon ic;
-        const QMimeType mt = m_mimeDb.mimeTypeForFile(row.name, QMimeDatabase::MatchExtension);
-        if (!mt.iconName().isEmpty())
-            ic = QIcon::fromTheme(mt.iconName());
-        if (ic.isNull())
-            ic = m_iconProvider.icon(QFileInfo(row.fullPath));
-        if (ic.isNull())
-            ic = QApplication::style()->standardIcon(QStyle::SP_FileIcon);
+        QIcon ic = UI::ModernIcons::navIcon(nav, dark);
         m_iconCache.insert(key, ic);
         return ic;
     }
 
     const QString ext = row.extension.toLower();
-    const QString key = ext.isEmpty() ? QStringLiteral("__generic_file__")
-                                      : QStringLiteral("mime:%1").arg(ext);
+    const QString key = QStringLiteral("%1%2:%3:%4:%5")
+                            .arg(themeTag,
+                                 row.isDir ? QStringLiteral("D") : QStringLiteral("F"),
+                                 row.isSymLink ? QStringLiteral("L") : QStringLiteral("-"),
+                                 row.isEncrypted ? QStringLiteral("E") : QStringLiteral("-"),
+                                 ext);
     auto it = m_iconCache.constFind(key);
     if (it != m_iconCache.constEnd())
         return it.value();
 
-    QIcon ic;
-    if (!ext.isEmpty())
-    {
-        const QMimeType mt = m_mimeDb.mimeTypeForFile(row.name, QMimeDatabase::MatchExtension);
-        if (!mt.iconName().isEmpty())
-            ic = QIcon::fromTheme(mt.iconName());
-    }
-    if (ic.isNull())
-        ic = m_iconProvider.icon(QFileIconProvider::File);
-    if (ic.isNull())
-        ic = QApplication::style()->standardIcon(QStyle::SP_FileIcon);
+    QIcon ic = UI::ModernIcons::fileTypeIcon(ext, row.isDir, row.isSymLink, row.isEncrypted, dark);
     m_iconCache.insert(key, ic);
     return ic;
 }

@@ -14,6 +14,7 @@ class QActionGroup;
 class QMenu;
 class QSplitter;
 class QToolBar;
+class QToolButton;
 
 namespace SevenZip {
 namespace FM {
@@ -106,6 +107,8 @@ private:
     void buildToolbars();
     void populateFileMenu(QMenu *menu, bool isProgramMenu);
     void updateToolbarAppearance();
+    void applyThemeMode(int modeInt, bool persist);
+    void refreshThemeVisuals();
     void updateWindowTitle();
     void saveLayoutAndSettings();
     void loadLayoutAndSettings(const QString &initialPath, const QString &initialFormat);
@@ -139,6 +142,9 @@ private:
     QAction *m_tbMoveAction = nullptr;
     QAction *m_tbDeleteAction = nullptr;
     QAction *m_tbInfoAction = nullptr;
+
+    QToolButton *m_cornerThemeBtn = nullptr;
+    QToolButton *m_cornerPanelsBtn = nullptr;
 
     // Menus
     QMenu *m_fileMenu = nullptr;

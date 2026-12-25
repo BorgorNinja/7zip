@@ -1,4 +1,5 @@
 #include "BenchmarkDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
 
 #include "C/7zVersion.h"
@@ -6,6 +7,7 @@
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDateTime>
+#include <QFrame>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -48,8 +50,8 @@ BenchmarkDialog::BenchmarkDialog(QWidget *parent)
 
     setWindowTitle(tr("Benchmark"));
     setModal(true);
-    resize(980, 580);
-    setMinimumSize(940, 555);
+    resize(1000, 600);
+    setMinimumSize(940, 560);
     applySevenZipIcon(this);
 
     m_ramBytes = Core::BenchmarkService::totalRamBytes();
@@ -58,6 +60,7 @@ BenchmarkDialog::BenchmarkDialog(QWidget *parent)
     m_ramLimitBytes = (m_ramBytes / 16ULL) * 15ULL;
 
     auto *outerLayout = new QVBoxLayout(this);
+    outerLayout->setContentsMargins(14, 14, 14, 14);
     outerLayout->setSpacing(10);
 
     auto *bodyRow = new QHBoxLayout();
@@ -65,33 +68,39 @@ BenchmarkDialog::BenchmarkDialog(QWidget *parent)
 
     // Left main column
     auto *leftCol = new QVBoxLayout();
-    leftCol->setSpacing(8);
+    leftCol->setSpacing(10);
 
-    // Top controls row
-    auto *topGrid = new QGridLayout();
+    // Top configuration card
+    auto *topCard = new QFrame(this);
+    topCard->setObjectName(QStringLiteral("statsCard"));
+    auto *topGrid = new QGridLayout(topCard);
+    topGrid->setContentsMargins(12, 10, 12, 10);
     topGrid->setHorizontalSpacing(10);
     topGrid->setVerticalSpacing(6);
 
-    auto *dictLabel = new QLabel(tr("&Dictionary size:"), this);
-    m_dictCombo = new QComboBox(this);
+    auto *dictLabel = new QLabel(tr("&Dictionary size:"), topCard);
+    m_dictCombo = new QComboBox(topCard);
     m_dictCombo->setMinimumWidth(96);
     dictLabel->setBuddy(m_dictCombo);
 
-    auto *memTitle = new QLabel(tr("Memory usage:"), this);
-    m_memValLabel = new QLabel(this);
+    auto *memTitle = new QLabel(tr("Memory usage:"), topCard);
+    memTitle->setProperty("muted", true);
+    m_memValLabel = new QLabel(topCard);
     m_memValLabel->setMinimumWidth(145);
 
-    auto *threadsLabel = new QLabel(tr("&Number of CPU threads:"), this);
+    auto *threadsLabel = new QLabel(tr("&Number of CPU threads:"), topCard);
     threadsLabel->setMinimumWidth(threadsLabel->sizeHint().width() + 4);
-    m_threadsCombo = new QComboBox(this);
+    m_threadsCombo = new QComboBox(topCard);
     m_threadsCombo->setMinimumWidth(96);
     threadsLabel->setBuddy(m_threadsCombo);
-    m_hwThreadsLabel = new QLabel(this);
+    m_hwThreadsLabel = new QLabel(topCard);
+    m_hwThreadsLabel->setProperty("muted", true);
 
-    m_restartBtn = new QPushButton(tr("&Restart"), this);
-    m_stopBtn = new QPushButton(tr("&Stop"), this);
+    m_restartBtn = new QPushButton(tr("&Restart"), topCard);
+    m_stopBtn = new QPushButton(tr("&Stop"), topCard);
     m_restartBtn->setMinimumWidth(96);
     m_stopBtn->setMinimumWidth(96);
+    AppTheme::markPrimaryButton(m_restartBtn);
 
     topGrid->addWidget(dictLabel, 0, 0);
     topGrid->addWidget(m_dictCombo, 0, 1);
@@ -104,61 +113,73 @@ BenchmarkDialog::BenchmarkDialog(QWidget *parent)
     topGrid->addWidget(m_hwThreadsLabel, 1, 2, 1, 2);
     topGrid->addWidget(m_stopBtn, 1, 4);
     topGrid->setColumnStretch(3, 1);
-    leftCol->addLayout(topGrid);
+    leftCol->addWidget(topCard);
 
-    auto *hdrSize = new QLabel(tr("Size"), this);
-    auto *hdrUsage = new QLabel(tr("CPU Usage"), this);
-    auto *hdrSpeed = new QLabel(tr("Speed"), this);
-    auto *hdrRpu = new QLabel(tr("Rating / Usage"), this);
-    auto *hdrRating = new QLabel(tr("Rating"), this);
+    // Unified performance card so headers, Compressing, and Decompressing align pixel-for-pixel
+    auto *perfCard = new QFrame(this);
+    perfCard->setObjectName(QStringLiteral("statsCard"));
+    auto *perfGrid = new QGridLayout(perfCard);
+    perfGrid->setContentsMargins(12, 10, 12, 10);
+    perfGrid->setHorizontalSpacing(10);
+    perfGrid->setVerticalSpacing(6);
+    perfGrid->setColumnStretch(0, 1);
+
+    auto *hdrSize = new QLabel(tr("Size"), perfCard);
+    auto *hdrUsage = new QLabel(tr("CPU Usage"), perfCard);
+    auto *hdrSpeed = new QLabel(tr("Speed"), perfCard);
+    auto *hdrRpu = new QLabel(tr("Rating / Usage"), perfCard);
+    auto *hdrRating = new QLabel(tr("Rating"), perfCard);
 
     const int colW[5] = {
-        qMax(72, hdrSize->sizeHint().width() + 12),
-        qMax(86, hdrUsage->sizeHint().width() + 14),
-        qMax(96, hdrSpeed->sizeHint().width() + 14),
-        qMax(114, hdrRpu->sizeHint().width() + 18),
-        qMax(92, hdrRating->sizeHint().width() + 14)
+        qMax(74, hdrSize->sizeHint().width() + 12),
+        qMax(88, hdrUsage->sizeHint().width() + 14),
+        qMax(98, hdrSpeed->sizeHint().width() + 14),
+        qMax(116, hdrRpu->sizeHint().width() + 18),
+        qMax(94, hdrRating->sizeHint().width() + 14)
     };
 
-    auto makeVal = [this, &colW](int colIdx) {
-        auto *lbl = new QLabel(QStringLiteral("..."), this);
+    auto makeVal = [perfCard, &colW](int colIdx) {
+        auto *lbl = new QLabel(QStringLiteral("..."), perfCard);
         lbl->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         lbl->setFixedWidth(colW[colIdx]);
         return lbl;
     };
 
-    // Compressing group
-    auto *compGroup = new QGroupBox(tr("Compressing"), this);
-    auto *compGrid = new QGridLayout(compGroup);
-    compGrid->setContentsMargins(10, 8, 10, 10);
-    compGrid->setHorizontalSpacing(10);
-    compGrid->setVerticalSpacing(6);
-    compGrid->setColumnStretch(0, 1);
+    auto makeSectionTitle = [perfCard](const QString &text) {
+        auto *lbl = new QLabel(text, perfCard);
+        QFont f = lbl->font();
+        f.setBold(true);
+        lbl->setFont(f);
+        return lbl;
+    };
 
-    const int gbFrame = qMax(1, compGroup->style()->pixelMetric(QStyle::PM_DefaultFrameWidth, nullptr, compGroup));
+    auto makeDivider = [perfCard]() {
+        auto *div = new QFrame(perfCard);
+        div->setObjectName(QStringLiteral("sectionDivider"));
+        div->setFrameShape(QFrame::HLine);
+        return div;
+    };
 
-    // Header labels row aligned with Compressing / Decompressing columns
-    auto *hdrGrid = new QGridLayout();
-    hdrGrid->setContentsMargins(10 + gbFrame, 0, 10 + gbFrame, 0);
-    hdrGrid->setHorizontalSpacing(10);
-    hdrGrid->setColumnStretch(0, 1);
-
-    auto *hdrSpacer = new QLabel(this);
-    auto *tmpRowLbl = new QLabel(tr("Resulting"), this);
-    hdrSpacer->setMinimumWidth(qMax(68, tmpRowLbl->sizeHint().width()));
-    delete tmpRowLbl;
-    hdrGrid->addWidget(hdrSpacer, 0, 0);
+    auto *metricColHdr = new QLabel(tr("Phase"), perfCard);
+    metricColHdr->setProperty("muted", true);
+    QFont hdrFont = metricColHdr->font();
+    hdrFont.setWeight(QFont::DemiBold);
+    metricColHdr->setFont(hdrFont);
+    perfGrid->addWidget(metricColHdr, 0, 0);
 
     QLabel *hdrLabels[5] = { hdrSize, hdrUsage, hdrSpeed, hdrRpu, hdrRating };
     for (int i = 0; i < 5; ++i)
     {
+        hdrLabels[i]->setProperty("muted", true);
+        hdrLabels[i]->setFont(hdrFont);
         hdrLabels[i]->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
         hdrLabels[i]->setFixedWidth(colW[i]);
-        hdrGrid->addWidget(hdrLabels[i], 0, i + 1);
-        hdrGrid->setColumnMinimumWidth(i + 1, colW[i]);
-        compGrid->setColumnMinimumWidth(i + 1, colW[i]);
+        perfGrid->addWidget(hdrLabels[i], 0, i + 1);
+        perfGrid->setColumnMinimumWidth(i + 1, colW[i]);
     }
-    leftCol->addLayout(hdrGrid);
+
+    perfGrid->addWidget(makeDivider(), 1, 0, 1, 6);
+    perfGrid->addWidget(makeSectionTitle(tr("Compressing")), 2, 0, 1, 6);
 
     m_compSize1 = makeVal(0);
     m_compUsage1 = makeVal(1);
@@ -172,30 +193,22 @@ BenchmarkDialog::BenchmarkDialog(QWidget *parent)
     m_compRpu2 = makeVal(3);
     m_compRating2 = makeVal(4);
 
-    compGrid->addWidget(new QLabel(tr("Current"), compGroup), 0, 0);
-    compGrid->addWidget(m_compSize1, 0, 1);
-    compGrid->addWidget(m_compUsage1, 0, 2);
-    compGrid->addWidget(m_compSpeed1, 0, 3);
-    compGrid->addWidget(m_compRpu1, 0, 4);
-    compGrid->addWidget(m_compRating1, 0, 5);
+    perfGrid->addWidget(new QLabel(tr("Current"), perfCard), 3, 0);
+    perfGrid->addWidget(m_compSize1, 3, 1);
+    perfGrid->addWidget(m_compUsage1, 3, 2);
+    perfGrid->addWidget(m_compSpeed1, 3, 3);
+    perfGrid->addWidget(m_compRpu1, 3, 4);
+    perfGrid->addWidget(m_compRating1, 3, 5);
 
-    compGrid->addWidget(new QLabel(tr("Resulting"), compGroup), 1, 0);
-    compGrid->addWidget(m_compSize2, 1, 1);
-    compGrid->addWidget(m_compUsage2, 1, 2);
-    compGrid->addWidget(m_compSpeed2, 1, 3);
-    compGrid->addWidget(m_compRpu2, 1, 4);
-    compGrid->addWidget(m_compRating2, 1, 5);
-    leftCol->addWidget(compGroup);
+    perfGrid->addWidget(new QLabel(tr("Resulting"), perfCard), 4, 0);
+    perfGrid->addWidget(m_compSize2, 4, 1);
+    perfGrid->addWidget(m_compUsage2, 4, 2);
+    perfGrid->addWidget(m_compSpeed2, 4, 3);
+    perfGrid->addWidget(m_compRpu2, 4, 4);
+    perfGrid->addWidget(m_compRating2, 4, 5);
 
-    // Decompressing group
-    auto *decompGroup = new QGroupBox(tr("Decompressing"), this);
-    auto *decompGrid = new QGridLayout(decompGroup);
-    decompGrid->setContentsMargins(10, 8, 10, 10);
-    decompGrid->setHorizontalSpacing(10);
-    decompGrid->setVerticalSpacing(6);
-    decompGrid->setColumnStretch(0, 1);
-    for (int i = 0; i < 5; ++i)
-        decompGrid->setColumnMinimumWidth(i + 1, colW[i]);
+    perfGrid->addWidget(makeDivider(), 5, 0, 1, 6);
+    perfGrid->addWidget(makeSectionTitle(tr("Decompressing")), 6, 0, 1, 6);
 
     m_decompSize1 = makeVal(0);
     m_decompUsage1 = makeVal(1);
@@ -209,20 +222,21 @@ BenchmarkDialog::BenchmarkDialog(QWidget *parent)
     m_decompRpu2 = makeVal(3);
     m_decompRating2 = makeVal(4);
 
-    decompGrid->addWidget(new QLabel(tr("Current"), decompGroup), 0, 0);
-    decompGrid->addWidget(m_decompSize1, 0, 1);
-    decompGrid->addWidget(m_decompUsage1, 0, 2);
-    decompGrid->addWidget(m_decompSpeed1, 0, 3);
-    decompGrid->addWidget(m_decompRpu1, 0, 4);
-    decompGrid->addWidget(m_decompRating1, 0, 5);
+    perfGrid->addWidget(new QLabel(tr("Current"), perfCard), 7, 0);
+    perfGrid->addWidget(m_decompSize1, 7, 1);
+    perfGrid->addWidget(m_decompUsage1, 7, 2);
+    perfGrid->addWidget(m_decompSpeed1, 7, 3);
+    perfGrid->addWidget(m_decompRpu1, 7, 4);
+    perfGrid->addWidget(m_decompRating1, 7, 5);
 
-    decompGrid->addWidget(new QLabel(tr("Resulting"), decompGroup), 1, 0);
-    decompGrid->addWidget(m_decompSize2, 1, 1);
-    decompGrid->addWidget(m_decompUsage2, 1, 2);
-    decompGrid->addWidget(m_decompSpeed2, 1, 3);
-    decompGrid->addWidget(m_decompRpu2, 1, 4);
-    decompGrid->addWidget(m_decompRating2, 1, 5);
-    leftCol->addWidget(decompGroup);
+    perfGrid->addWidget(new QLabel(tr("Resulting"), perfCard), 8, 0);
+    perfGrid->addWidget(m_decompSize2, 8, 1);
+    perfGrid->addWidget(m_decompUsage2, 8, 2);
+    perfGrid->addWidget(m_decompSpeed2, 8, 3);
+    perfGrid->addWidget(m_decompRpu2, 8, 4);
+    perfGrid->addWidget(m_decompRating2, 8, 5);
+
+    leftCol->addWidget(perfCard);
 
     m_errorLabel = new QLabel(this);
     m_errorLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
@@ -230,54 +244,92 @@ BenchmarkDialog::BenchmarkDialog(QWidget *parent)
 
     // Elapsed / Passes + Total Rating row
     auto *bottomStatsRow = new QHBoxLayout();
-    auto *elapsedGrid = new QGridLayout();
-    m_elapsedVal = new QLabel(QStringLiteral("0 s"), this);
+    bottomStatsRow->setSpacing(12);
+
+    auto *elapsedCard = new QFrame(this);
+    elapsedCard->setObjectName(QStringLiteral("statsCard"));
+    auto *elapsedGrid = new QGridLayout(elapsedCard);
+    elapsedGrid->setContentsMargins(12, 10, 12, 10);
+    elapsedGrid->setHorizontalSpacing(10);
+    elapsedGrid->setVerticalSpacing(6);
+
+    m_elapsedVal = new QLabel(QStringLiteral("0 s"), elapsedCard);
     m_elapsedVal->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_passesVal = new QLabel(QStringLiteral("0 /"), this);
+    m_passesVal = new QLabel(QStringLiteral("0 /"), elapsedCard);
     m_passesVal->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
-    m_passesCombo = new QComboBox(this);
-    elapsedGrid->addWidget(new QLabel(tr("Elapsed time:"), this), 0, 0);
-    elapsedGrid->addWidget(m_elapsedVal, 0, 1);
-    elapsedGrid->addWidget(new QLabel(tr("Passes:"), this), 1, 0);
+    m_passesCombo = new QComboBox(elapsedCard);
+    m_passesCombo->setMinimumWidth(64);
+
+    elapsedGrid->addWidget(new QLabel(tr("Elapsed time:"), elapsedCard), 0, 0);
+    elapsedGrid->addWidget(m_elapsedVal, 0, 1, 1, 2);
+    elapsedGrid->addWidget(new QLabel(tr("Passes:"), elapsedCard), 1, 0);
     elapsedGrid->addWidget(m_passesVal, 1, 1);
-    elapsedGrid->addWidget(m_passesCombo, 2, 0, 1, 2);
-    bottomStatsRow->addLayout(elapsedGrid);
+    elapsedGrid->addWidget(m_passesCombo, 1, 2);
+    bottomStatsRow->addWidget(elapsedCard);
     bottomStatsRow->addStretch(1);
 
     auto *totalGroup = new QGroupBox(tr("Total Rating"), this);
-    auto *totalRow = new QHBoxLayout(totalGroup);
-    totalRow->setContentsMargins(10, 8, 10, 10);
-    totalRow->setSpacing(10);
+    auto *totalGrid = new QGridLayout(totalGroup);
+    totalGrid->setContentsMargins(10, 8, 10, 10);
+    totalGrid->setHorizontalSpacing(12);
+    totalGrid->setVerticalSpacing(4);
+
+    auto *totHdr1 = new QLabel(tr("CPU Usage"), totalGroup);
+    auto *totHdr2 = new QLabel(tr("Rating / Usage"), totalGroup);
+    auto *totHdr3 = new QLabel(tr("Rating"), totalGroup);
+    for (QLabel *lbl : {totHdr1, totHdr2, totHdr3})
+    {
+        lbl->setProperty("muted", true);
+        lbl->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    }
+
     m_totalUsageVal = makeVal(1);
     m_totalRpuVal = makeVal(3);
     m_totalRatingVal = makeVal(4);
-    totalRow->addWidget(m_totalUsageVal);
-    totalRow->addWidget(m_totalRpuVal);
-    totalRow->addWidget(m_totalRatingVal);
+    m_totalUsageVal->setParent(totalGroup);
+    m_totalRpuVal->setParent(totalGroup);
+    m_totalRatingVal->setParent(totalGroup);
+    QFont ratingBold = m_totalRatingVal->font();
+    ratingBold.setBold(true);
+    m_totalRatingVal->setFont(ratingBold);
+
+    totalGrid->addWidget(totHdr1, 0, 0);
+    totalGrid->addWidget(totHdr2, 0, 1);
+    totalGrid->addWidget(totHdr3, 0, 2);
+    totalGrid->addWidget(m_totalUsageVal, 1, 0);
+    totalGrid->addWidget(m_totalRpuVal, 1, 1);
+    totalGrid->addWidget(m_totalRatingVal, 1, 2);
     bottomStatsRow->addWidget(totalGroup);
     leftCol->addLayout(bottomStatsRow);
 
     // CPU & system info footer
     m_cpuLabel = new QLabel(Core::BenchmarkService::cpuName(), this);
-    m_cpuLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    m_cpuLabel->setProperty("muted", true);
+    m_cpuLabel->setWordWrap(true);
     leftCol->addWidget(m_cpuLabel);
 
     auto *sysRow = new QHBoxLayout();
     m_sysLabel = new QLabel(Core::BenchmarkService::systemInfo(), this);
+    m_sysLabel->setProperty("muted", true);
     m_verLabel = new QLabel(QStringLiteral("7-Zip " MY_VERSION), this);
+    m_verLabel->setProperty("muted", true);
     m_verLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
     sysRow->addWidget(m_sysLabel, 1);
     sysRow->addWidget(m_verLabel);
     leftCol->addLayout(sysRow);
 
-    // Right log pane
-    m_logEdit = new QPlainTextEdit(this);
+    // Right log pane with clear heading
+    auto *logGroup = new QGroupBox(tr("Benchmark Log"), this);
+    auto *logLayout = new QVBoxLayout(logGroup);
+    logLayout->setContentsMargins(8, 8, 8, 8);
+    m_logEdit = new QPlainTextEdit(logGroup);
     m_logEdit->setReadOnly(true);
     m_logEdit->setFont(monospaceFont());
     m_logEdit->setMinimumWidth(220);
+    logLayout->addWidget(m_logEdit);
 
     bodyRow->addLayout(leftCol, 2);
-    bodyRow->addWidget(m_logEdit, 1);
+    bodyRow->addWidget(logGroup, 1);
     outerLayout->addLayout(bodyRow, 1);
 
     // Bottom buttons

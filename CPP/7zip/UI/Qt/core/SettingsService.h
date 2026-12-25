@@ -40,6 +40,7 @@ struct FmViewSettings
     bool showHidden = true;
     bool largePages = false;
     quint32 extractMemLimitGB = 0;
+    int uiTheme = 0; // 0 = Auto (system), 1 = Light, 2 = Dark
 };
 
 struct WindowLayoutSettings

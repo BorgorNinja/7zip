@@ -1,4 +1,5 @@
 #include "HashDialog.h"
+#include "AppTheme.h"
 #include "DialogUtils.h"
 #include "EditDialog.h"
 #include "ProgressDialog.h"
@@ -6,8 +7,11 @@
 #include "common/FormatHelpers.h"
 #include "core/HashService.h"
 
+#include <QBrush>
 #include <QCheckBox>
+#include <QColor>
 #include <QDialogButtonBox>
+#include <QFontDatabase>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -24,12 +28,13 @@ HashDialog::HashDialog(QWidget *parent)
 {
     setWindowTitle(tr("Checksum information"));
     setModal(true);
-    resize(720, 460);
-    setMinimumSize(700, 400);
+    resize(940, 500);
+    setMinimumSize(780, 400);
     applySevenZipIcon(this);
 
     auto *layout = new QVBoxLayout(this);
-    layout->setSpacing(8);
+    layout->setContentsMargins(12, 12, 12, 12);
+    layout->setSpacing(10);
 
     // Optional interactive algorithm selector (shown when setInputPaths is used without summary)
     m_algoPanel = new QGroupBox(tr("Algorithms"), this);
@@ -47,6 +52,7 @@ HashDialog::HashDialog(QWidget *parent)
         m_algoChecks.append(chk);
     }
     m_calcBtn = new QPushButton(tr("&Calculate"), m_algoPanel);
+    AppTheme::markPrimaryButton(m_calcBtn);
     algoLayout->addWidget(m_calcBtn);
     m_algoPanel->setVisible(false);
     layout->addWidget(m_algoPanel);
@@ -55,6 +61,7 @@ HashDialog::HashDialog(QWidget *parent)
     m_tree->setColumnCount(2);
     m_tree->setHeaderLabels({tr("Property"), tr("Value")});
     m_tree->setRootIsDecorated(false);
+    m_tree->setIndentation(0);
     m_tree->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_tree->setAllColumnsShowFocus(true);
     m_tree->setAlternatingRowColors(true);
@@ -63,6 +70,7 @@ HashDialog::HashDialog(QWidget *parent)
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     QPushButton *copyBtn = buttons->addButton(tr("Copy"), QDialogButtonBox::ActionRole);
+    AppTheme::markPrimaryButton(buttons->button(QDialogButtonBox::Close));
     connect(copyBtn, &QPushButton::clicked, this, [this]() {
         copyTreeRowsToClipboard(m_tree, true);
     });
@@ -108,15 +116,24 @@ void HashDialog::setInputPaths(const QStringList &paths, const QStringList &sele
 void HashDialog::populateSummaryTree(const Core::HashSummary &summary)
 {
     m_tree->clear();
+    QFont monoFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    if (monoFont.pointSizeF() > 9.0)
+        monoFont.setPointSizeF(monoFont.pointSizeF() - 1.0);
 
-    auto addRow = [this](const QString &key, const QString &val) {
+    auto addRow = [this, &monoFont](const QString &key, const QString &val, bool mono = false) {
         auto *item = new QTreeWidgetItem(m_tree);
         item->setText(0, key);
+        QFont keyFont = item->font(0);
+        keyFont.setWeight(QFont::DemiBold);
+        item->setFont(0, keyFont);
         QString disp = val;
         disp.replace(QStringLiteral("\r\n"), QStringLiteral(" "));
         disp.replace(QLatin1Char('\n'), QLatin1Char(' '));
         item->setText(1, disp);
         item->setData(1, Qt::UserRole, val);
+        item->setToolTip(1, disp);
+        if (mono)
+            item->setFont(1, monoFont);
     };
 
     if (summary.numErrors > 0)
@@ -136,25 +153,33 @@ void HashDialog::populateSummaryTree(const Core::HashSummary &summary)
     if (summary.numFiles == 1 && summary.numDirs == 0 && !summary.files.isEmpty())
     {
         for (const Core::HashResult &hr : summary.files.first().hashes)
-            addRow(hr.algorithm, hr.hexDigest);
+            addRow(hr.algorithm, hr.hexDigest, true);
     }
     else
     {
         for (const Core::HashResult &hr : summary.dataSums)
-            addRow(tr("%1 for data").arg(hr.algorithm), hr.hexDigest);
+            addRow(tr("%1 for data").arg(hr.algorithm), hr.hexDigest, true);
         for (const Core::HashResult &hr : summary.dataAndNamesSums)
-            addRow(tr("%1 for data and names").arg(hr.algorithm), hr.hexDigest);
+            addRow(tr("%1 for data and names").arg(hr.algorithm), hr.hexDigest, true);
     }
 
     if (!summary.files.isEmpty() && summary.files.size() > 1)
     {
-        addRow(QStringLiteral("----------------------------------------"), QString());
+        auto *sep = new QTreeWidgetItem(m_tree);
+        sep->setFlags(Qt::NoItemFlags);
+        sep->setFirstColumnSpanned(true);
+        sep->setSizeHint(0, QSize(0, 8));
+        const QColor tint = AppTheme::isDarkActive()
+                                ? QColor(QStringLiteral("#2A303B"))
+                                : QColor(QStringLiteral("#E2E8F0"));
+        sep->setBackground(0, QBrush(tint));
+        sep->setBackground(1, QBrush(tint));
         for (const Core::FileHashReport &fr : summary.files)
         {
             QStringList vals;
             for (const Core::HashResult &hr : fr.hashes)
                 vals << QStringLiteral("%1: %2").arg(hr.algorithm, hr.hexDigest);
-            addRow(fr.filePath, vals.join(QStringLiteral(" | ")));
+            addRow(fr.filePath, vals.join(QStringLiteral(" | ")), true);
         }
     }
 
@@ -201,7 +226,7 @@ void HashDialog::onCalculateClicked()
 
 void HashDialog::onItemActivated(QTreeWidgetItem *item, int /*column*/)
 {
-    if (!item)
+    if (!item || !(item->flags() & Qt::ItemIsSelectable))
         return;
     const QString fullVal = item->data(1, Qt::UserRole).isValid()
                                 ? item->data(1, Qt::UserRole).toString()

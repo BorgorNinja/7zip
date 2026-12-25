@@ -98,6 +98,7 @@ private:
     QCheckBox *m_memLimitCheck = nullptr;
     QSpinBox *m_memLimitSpin = nullptr;
     QLabel *m_memRamLabel = nullptr;
+    QComboBox *m_themeCombo = nullptr;
 
     // Language page
     QComboBox *m_langCombo = nullptr;
